@@ -1,6 +1,7 @@
 import 'package:dba2/main/gallery/bookmarks/bookmark_store.dart';
 import 'package:dba2/main/controllers/split_controller.dart';
 import 'package:dba2/core.dart';
+import 'package:dba2/ui/controlbox/verse_selection.dart';
 import 'package:dba2/ui/widgets/overlay_lock.dart';
 import 'package:dba2/storage/shared_state.dart';
 import 'package:dba2/main/ui/split_reader.dart';
@@ -8,6 +9,7 @@ import 'package:dba2/ui/translations/ui/translation_sheet.dart';
 
 import 'package:dba2/main/gallery/gallery_controller.dart';
 import 'package:dba2/ui/controlbox/control_actions.dart';
+import 'package:flutter/services.dart';
 
 import '../../ui/navigation/bar_action_runner.dart';
 import '../../ui/controlbox/control_box.dart';
@@ -72,143 +74,148 @@ class BibleReaderPage extends StatelessWidget {
       );
     }
 
-    return ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) {
-        final sticky = context.watch<AppSettings>().stickyHeader;
-        final textured = context.select<AppSettings, bool>(
-          (s) => s.bodyTexture,
-        );
-        final book = controller.currentBook;
-        // Instead of evaluating by null, by stickyHeader false?
-        final String? title = sticky
-            ? null
-            : (book == null
-                  ? "David's Bible App"
-                  : '${book.englishName} ${controller.selectedChapter}');
+    return SelectionDismiss(
+      selection: controller.selection,
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) {
+          final sticky = context.watch<AppSettings>().stickyHeader;
+          final textured = context.select<AppSettings, bool>(
+            (s) => s.bodyTexture,
+          );
+          final book = controller.currentBook;
+          // Instead of evaluating by null, by stickyHeader false?
+          final String? title = sticky
+              ? null
+              : (book == null
+                    ? "David's Bible App"
+                    : '${book.englishName} ${controller.selectedChapter}');
 
-        final bottomInset = MediaQuery.paddingOf(context).bottom;
+          final bottomInset = MediaQuery.paddingOf(context).bottom;
 
-        return Stack(
-          children: [
-            Scaffold(
-              appBar: ReaderAppBar(
-                title: title,
-                topStitch: topStitch,
-                runner: runner,
-              ),
-              bottomNavigationBar: ReaderBottomBar(
-                controller: controller,
-                botStitch: botStitch,
-                runner: runner,
-              ),
-              body: ReaderGestures(
-                fontSize: controller.fontSize,
-                onPrevious: controller.previous,
-                onNext: controller.next,
-                isBlocked: () =>
-                    controller.selection.isActive ||
-                    context.read<SplitController>().draggingDivider,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: RepaintBoundary(
-                        child: textured
-                            ? PaperOverlay(opacity: 1)
-                            : ColoredBox(color: context.colorScheme.secondary),
+          return Stack(
+            children: [
+              Scaffold(
+                appBar: ReaderAppBar(
+                  title: title,
+                  topStitch: topStitch,
+                  runner: runner,
+                ),
+                bottomNavigationBar: ReaderBottomBar(
+                  controller: controller,
+                  botStitch: botStitch,
+                  runner: runner,
+                ),
+                body: ReaderGestures(
+                  fontSize: controller.fontSize,
+                  onPrevious: controller.previous,
+                  onNext: controller.next,
+                  isBlocked: () =>
+                      controller.selection.isActive ||
+                      context.read<SplitController>().draggingDivider,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: RepaintBoundary(
+                          child: textured
+                              ? PaperOverlay(opacity: 1)
+                              : ColoredBox(
+                                  color: context.colorScheme.secondary,
+                                ),
+                        ),
                       ),
-                    ),
 
-                    SplitReader(primary: _content(context)),
+                      SplitReader(primary: _content(context)),
 
-                    // AppBar BottomShadow For Lift
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: 0,
-                      height: 10,
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.black.withValues(alpha: 0.15),
-                                Colors.transparent,
-                              ],
+                      // AppBar BottomShadow For Lift
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: 0,
+                        height: 10,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.black.withValues(alpha: 0.15),
+                                  Colors.transparent,
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
 
-            // Paging buttons: fade out while verses are selected, so they never
-            // overlap the control box.
-            ListenableBuilder(
-              listenable: controller.selection,
-              builder: (context, _) {
-                final hide = controller.selection.isActive;
-                return Positioned.fill(
-                  child: IgnorePointer(
-                    ignoring: hide,
-                    child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 200),
-                      opacity: hide ? 0 : 1,
-                      child: Stack(
-                        children: [
-                          Positioned(
-                            left: -3,
-                            bottom: 35.0 + bottomInset,
-                            child: buildFloatingNavBtn(
-                              Icons.navigate_before_rounded,
-                              controller.previous,
+              // Paging buttons: fade out while verses are selected, so they never
+              // overlap the control box.
+              ListenableBuilder(
+                listenable: controller.selection,
+                builder: (context, _) {
+                  final hide = controller.selection.isActive;
+                  return Positioned.fill(
+                    child: IgnorePointer(
+                      ignoring: hide,
+                      child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 200),
+                        opacity: hide ? 0 : 1,
+                        child: Stack(
+                          children: [
+                            Positioned(
+                              left: -3,
+                              bottom: 35.0 + bottomInset,
+                              child: buildFloatingNavBtn(
+                                Icons.navigate_before_rounded,
+                                controller.previous,
+                              ),
                             ),
-                          ),
-                          Positioned(
-                            right: -3,
-                            bottom: 35.0 + bottomInset,
-                            child: buildFloatingNavBtn(
-                              Icons.navigate_next_rounded,
-                              controller.next,
+                            Positioned(
+                              right: -3,
+                              bottom: 35.0 + bottomInset,
+                              child: buildFloatingNavBtn(
+                                Icons.navigate_next_rounded,
+                                controller.next,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                );
-              },
-            ),
+                  );
+                },
+              ),
 
-            // Control box: last child, so it covers the bottom nav bar.
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Material(
-                type: MaterialType.transparency,
-                child: ListenableBuilder(
-                  listenable: controller.selection,
-                  builder: (_, child) => OverlayLock(
-                    active: controller.selection.isActive,
-                    child: child!,
-                  ),
-                  child: ControlBox(
-                    selection: controller.selection,
-                    highlights: controller.highlights,
-                    onAction: (a) => _actions.handle(context, a),
+              // Control box: last child, so it covers the bottom nav bar.
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListenableBuilder(
+                    listenable: controller.selection,
+                    builder: (_, child) => OverlayLock(
+                      active: controller.selection.isActive,
+                      child: child!,
+                    ),
+                    child: ControlBox(
+                      selection: controller.selection,
+                      highlights: controller.highlights,
+                      onAction: (a) => _actions.handle(context, a),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -304,5 +311,40 @@ class BibleReaderPage extends StatelessWidget {
       );
     }
     return content;
+  }
+}
+
+/// Wrap your reader page with this. While verses are selected:
+///  - Esc / Backspace (Windows, or a keyboard on Android) clears the selection
+///  - the Android Back button/gesture clears the selection instead of
+///    leaving the page. With nothing selected, Back behaves normally.
+class SelectionDismiss extends StatelessWidget {
+  const SelectionDismiss({
+    super.key,
+    required this.selection,
+    required this.child,
+  });
+
+  final VerseSelection selection;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: selection,
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): selection.clear,
+        },
+        child: Focus(autofocus: true, child: child),
+      ),
+      builder: (context, child) => PopScope(
+        canPop: !selection.isActive, // block "back" only while selecting
+        onPopInvokedWithResult: (didPop, result) {
+          if (!didPop) selection.clear(); // Back was blocked, so clear instead
+        },
+        child: child!,
+      ),
+    );
   }
 }

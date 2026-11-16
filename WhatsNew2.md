@@ -1,4 +1,36 @@
-## David's bible App DBA2.v.2.0.1 Android Only (Built in Google Flutter, Not a Ported Web Browser)
+## David's bible App DBA2.v.2.0.2 Android Only (Built in Google Flutter, Not a Ported Web Browser)
+
+### :BuildNo-0045
+
+##### Documents:
+
+- Create or Edit Markdown Documents, Add New Folder/Group to organise. 
+- Export/Import in Settings, Reset Info preset-files to original docs.
+
+##### App:
+
+- Documents in Gallery.
+- Chat completly hidden and Settings too, unless on Windows or Android x64, arm64.
+- Chat Buttons hidden if Bible Chat turned off in Settings.
+- Updated Icons in MenuBtn.
+
+##### Bible Chat:
+
+- Changed Default Promt, to be more explicit.
+
+### :BuildNo-0044
+
+##### App:
+
+- Replaced windows Icon 300x300
+- Built MSIX installer and registered for approval and certification on windows store.
+- Changed icon.
+
+##### VOTD:
+
+- Fixed: windows stutter with the image animation due to repaint boundry.
+- Fixed: Windows maximized screen, zoomed the image looking terrible, 
+    Now kept small, replaced repeat image with same color gradient.
 
 ### :BuildNo-0043
 

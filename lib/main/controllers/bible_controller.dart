@@ -191,6 +191,7 @@ class BibleController extends ChangeNotifier {
 
   void goTo(String bookId, int chapterNumber, {int? verse}) {
     if (_db == null) return;
+    beforeGoTo?.call();
     selectedBookId = bookId;
     selectedChapter = chapterNumber;
     _pendingVerse = verse;
@@ -199,6 +200,10 @@ class BibleController extends ChangeNotifier {
 
   /// Set in shared_state.dart: reports every place the reader lands on.
   void Function(String tr, String bk, int ch, int vs)? onVisit;
+
+  /// Set in shared_state.dart: called right before a goto, so other UI
+  /// (e.g. the markdown editor) can get out of the way.
+  VoidCallback? beforeGoTo;
 
   bool previous() {
     final i = books.indexWhere((b) => b.id == selectedBookId);

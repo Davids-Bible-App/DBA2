@@ -1,3 +1,6 @@
+import 'dart:ffi';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -26,13 +29,28 @@ class AiPrefs extends ChangeNotifier {
   /// What menus and settings should check.
   bool get visible => enabled && _available;
 
+  /// Windows, or Android on a 64-bit ARM CPU. Everything else: no AI.
+  static bool get _supportedPlatform =>
+      Platform.isWindows ||
+      (Platform.isAndroid && Abi.current() == Abi.androidArm64);
+
   Future<void> detectAvailability() async {
-    final ok = EngineLocator.canDownload || await EngineLocator.find() != null;
+    final ok =
+        _supportedPlatform &&
+        (EngineLocator.canDownload || await EngineLocator.find() != null);
     if (ok != _available) {
       _available = ok;
       notifyListeners();
     }
   }
+
+  // Future<void> detectAvailability() async {
+  //   final ok = EngineLocator.canDownload || await EngineLocator.find() != null;
+  //   if (ok != _available) {
+  //     _available = ok;
+  //     notifyListeners();
+  //   }
+  // }
 
   void setEnabled(bool v) {
     _p.setBool('ai_enabled', v);

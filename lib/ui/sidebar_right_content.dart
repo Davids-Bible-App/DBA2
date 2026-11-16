@@ -10,9 +10,10 @@ class SidebarRightContent extends StatefulWidget {
     required this.topics,
     required this.notes,
     required this.bookmarks,
+    required this.docs,
     this.onSwipePastFirstTab,
   });
-  final Widget topics, notes, bookmarks;
+  final Widget topics, notes, bookmarks, docs;
   final VoidCallback?
   onSwipePastFirstTab; // what a right swipe past TOPICS does
 
@@ -22,7 +23,7 @@ class SidebarRightContent extends StatefulWidget {
 
 class _SidebarRightContentState extends State<SidebarRightContent>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 3, vsync: this);
+  late final TabController _tabs = TabController(length: 4, vsync: this);
   bool _keyboardHidden = false;
 
   @override
@@ -96,6 +97,7 @@ class _SidebarRightContentState extends State<SidebarRightContent>
                   Tab(text: 'TOPICS'),
                   Tab(text: 'NOTES'),
                   Tab(text: 'BOOKMARKS'),
+                  Tab(text: 'DOCS'),
                 ],
                 labelStyle: const TextStyle(
                   fontSize: 12,
@@ -117,6 +119,7 @@ class _SidebarRightContentState extends State<SidebarRightContent>
                         _KeepAlive(child: widget.topics),
                         _KeepAlive(child: widget.notes),
                         _KeepAlive(child: widget.bookmarks),
+                        _KeepAlive(child: widget.docs),
                       ],
                     ),
                   ),

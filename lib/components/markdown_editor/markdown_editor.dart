@@ -2,6 +2,7 @@
 ///   import 'markdown_editor/markdown_editor.dart';
 library;
 
+import 'package:path/path.dart' as p;
 import 'package:dba2/ui/widgets/overlay_lock.dart';
 import 'package:dba2/ui/widgets/toast.dart';
 import 'package:flutter/material.dart';
@@ -12,18 +13,19 @@ import 'md_theme.dart';
 import 'md_theme_editor.dart';
 import 'md_widgets.dart';
 
+import 'package:provider/provider.dart';
+import 'package:dba2/main/controllers/bible_controller.dart';
+
 import 'verse_markdown.dart';
 
 export 'md_controller.dart'
-    show MarkdownEditorController, MdStorage, PrefsMdStorage;
+    show MarkdownEditorController, MdStorage, PrefsMdStorage, MdViewMode;
 export 'md_theme.dart' show MdTheme, MdColor;
 export 'verse_markdown.dart' show MdRefPlacement;
 
 // Try each placement, then delete the one you don't want.
 const _pasteAfterArrow = false;
 const _pasteBeforeMenu = true;
-
-enum MdViewMode { edit, split, preview }
 
 class MarkdownEditorPage extends StatefulWidget {
   const MarkdownEditorPage({
@@ -59,14 +61,20 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage>
   // Track scroll progress (0.0 to 1.0) so it persists across mode switches
   double _lastScrollProgress = 0.0;
 
+  BibleController? _bible;
+
   @override
   void initState() {
     super.initState();
     _owns = widget.controller == null;
     _c = widget.controller ?? MarkdownEditorController();
     _c.isOpen = true; // NEW (and delete the widget.controller.isOpen line)
+    _c.requestClose = _closeSelf;
+    _bible = context.read<BibleController>();
+    _bible!.beforeGoTo = _onGoto;
     _c.cursorPlaced = false; // stale selection from last time is invisible
-    _ready = _c.init();
+    _ready = _c.init().then((_) => _applyPendingMode(initial: true));
+    _c.documentReplaced.addListener(_onDocReplaced);
 
     // Initialize controllers
     _editorScrollController = ScrollController();
@@ -76,6 +84,42 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage>
     _c.documentReplaced.addListener(_resetScroll);
 
     WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// Removes this page from the Navigator, whatever is above it.
+  void _closeSelf() {
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    if (route == null) return;
+    Navigator.of(context).removeRoute(route);
+  }
+
+  /// Called by BibleController right before a goto.
+  void _onGoto() {
+    _c.closedByGoto = true;
+    _closeSelf();
+  }
+
+  void _onDocReplaced() {
+    _resetScroll();
+    _applyPendingMode();
+  }
+
+  /// Rule: verses / new doc -> edit. Otherwise a non-empty doc opens in the
+  /// viewer, and an empty one opens in the editor.
+  void _applyPendingMode({bool initial = false}) {
+    final m = _c.pendingMode;
+    _c.pendingMode = null;
+    if (m != null) {
+      _mode = m;
+    } else if (initial) {
+      _mode = _c.text.text.trim().isEmpty
+          ? MdViewMode.edit
+          : MdViewMode.preview;
+    } else {
+      return;
+    }
+    if (!initial && mounted) setState(() {});
   }
 
   bool _attached(ScrollController c) => c.hasClients && c.positions.length == 1;
@@ -169,7 +213,11 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage>
     _editorScrollController.dispose();
     _previewScrollController.dispose();
     _c.saveNow();
+    if (_c.requestClose == _closeSelf) _c.requestClose = null;
+    if (_bible?.beforeGoTo == _onGoto) _bible!.beforeGoTo = null;
     _c.documentReplaced.removeListener(_resetScroll);
+    _c.documentReplaced.removeListener(_onDocReplaced);
+    _c.pendingMode = null;
     if (_owns) _c.dispose();
     super.dispose();
   }
@@ -297,7 +345,15 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage>
             children: [
               if (_pasteAfterArrow) MdPasteButton(controller: _c),
               Flexible(
-                child: Text(widget.title, overflow: TextOverflow.ellipsis),
+                child: ValueListenableBuilder<String?>(
+                  valueListenable: _c.docPath,
+                  builder: (_, path, _) => Text(
+                    path == null
+                        ? widget.title
+                        : p.basenameWithoutExtension(path),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ),
             ],
           ),
@@ -354,51 +410,61 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage>
                     _export();
                   case 'clear':
                     _clear();
+                  case 'close':
+                    _c.closeDoc();
                 }
               },
-              itemBuilder: (_) => const [
-                // PopupMenuItem(
+              itemBuilder: (_) => [
+                // const PopupMenuItem(
                 //   value: 'theme',
                 //   child: ListTile(
                 //     leading: Icon(Icons.palette_outlined),
                 //     title: Text('Customize theme'),
                 //   ),
                 // ),
-                PopupMenuItem(
+                const PopupMenuItem(
                   value: 'verseopts',
                   child: ListTile(
                     leading: Icon(Icons.format_quote_outlined),
                     title: Text('Paste formatting options…'),
                   ),
                 ),
-                PopupMenuItem(
+                const PopupMenuItem(
                   value: 'open',
                   child: ListTile(
                     leading: Icon(Icons.folder_open_outlined),
                     title: Text('Open .md file…'),
                   ),
                 ),
-                PopupMenuItem(
+                const PopupMenuItem(
                   value: 'saveas',
                   child: ListTile(
                     leading: Icon(Icons.save_as_outlined),
                     title: Text('Save as…'),
                   ),
                 ),
-                PopupMenuItem(
+                const PopupMenuItem(
                   value: 'export',
                   child: ListTile(
                     leading: Icon(Icons.download_outlined),
                     title: Text('Quick export to Downloads'),
                   ),
                 ),
-                PopupMenuItem(
+                const PopupMenuItem(
                   value: 'clear',
                   child: ListTile(
                     leading: Icon(Icons.delete_sweep_outlined),
                     title: Text('Clear editor'),
                   ),
                 ),
+                if (_c.docPath.value != null)
+                  const PopupMenuItem(
+                    value: 'close',
+                    child: ListTile(
+                      leading: Icon(Icons.edit_note_outlined),
+                      title: Text('Back to scratch pad'),
+                    ),
+                  ),
               ],
             ),
             const SizedBox(width: 4),

@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 2.0.1+043
+version: 2.0.2+045
 
 environment:
   sdk: ^3.13.4
@@ -48,7 +48,6 @@ dependencies:
   just_audio_background: ^0.0.1-beta.17
   just_audio_windows_plus: ^0.5.4
   url_launcher: ^6.3.3
-  flutter_launcher_icons: ^0.14.4
   wakelock_plus: ^1.8.1
   markdown: ^7.3.1
   flutter_markdown_plus: ^1.0.12
@@ -58,25 +57,30 @@ dependencies:
   flutter_colorpicker: ^1.1.0
   image: ^4.12.0
 
-flutter_launcher_icons:
-#  android: "launcher_icon"
-  android: true
-  image_path: "assets/icon/icon-bw.webp"
-  # Android Adaptive Icon Layers
-  adaptive_icon_foreground: "assets/icon/icon-bt.webp"
-  adaptive_icon_background: "#FFFFFF"
-  
-  # This enables light/dark/themed OS-level color changes on Android 13+
-  adaptive_icon_monochrome: "assets/icon/icon-wt.webp"
+msix_config:
+  display_name: "David's Bible App v2"
+  publisher_display_name: Aver
+  identity_name: Aver.DavidsBibleApp2
+  publisher: CN=0EEE82B6-78B6-4BC7-BE7D-6016E00A365F
+  msix_version: 2.0.2.0
+  vs_generated_images_folder_path: tools/logo/WinImages
+  capabilities: internetClient      # only if your app needs it
 
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "tools/logo/AndroidImages/legacy-icon.png"
+  min_sdk_android: 21
+  adaptive_icon_background: "tools/logo/AndroidImages/ic_background.png"
+  adaptive_icon_foreground: "tools/logo/AndroidImages/ic_foreground.png"
+  adaptive_icon_monochrome: "tools/logo/AndroidImages/ic_monochrome.png"
   windows:
-    generate: true
-    image_path: "assets/icon/icon-wb.webp"
-    icon_size: 48
+    generate: false
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  flutter_launcher_icons: ^0.14.4
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
@@ -84,6 +88,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  msix: ^3.18.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

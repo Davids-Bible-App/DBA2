@@ -1,3 +1,4 @@
+import 'package:dba2/components/ai/ai_prefs.dart';
 import 'package:dba2/main/addons/addon_controller.dart';
 import 'package:dba2/main/addons/addon_store.dart';
 import 'package:dba2/components/ai/ai_launcher.dart';
@@ -39,6 +40,7 @@ class ReaderBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final aiOn = context.select<AiPrefs, bool>((p) => p.visible);
     final textured = context.select<AppSettings, bool>((s) => s.navBTexture);
     final bar = BottomAppBar(
       height: 48,
@@ -118,28 +120,29 @@ class ReaderBottomBar extends StatelessWidget {
                         onTap: () => reopenLastCrossRefSheet(context),
                       ),
                       MenuAction(
-                        icon: const Icon(Icons.graphic_eq),
+                        icon: const Icon(Icons.headphones_rounded),
                         label: 'Audio Bible',
                         onTap: () {
                           openAudioSheet(context);
                         },
                       ),
+                      if (aiOn)
+                        MenuAction(
+                          icon: const Icon(Icons.auto_awesome),
+                          label: 'Bible Chat',
+                          onTap: () => context.read<AiLauncher>().open(),
+                        ),
                       MenuAction(
-                        icon: const Icon(Icons.auto_awesome),
-                        label: 'Bible Chat',
-                        onTap: () => context.read<AiLauncher>().open(),
+                        icon: const Icon(Icons.image_outlined),
+                        label: 'MemeMaker',
+                        onTap: () => MemeMakerPage.open(),
                       ),
                       MenuAction(
-                        icon: const Icon(Icons.graphic_eq),
+                        icon: const Icon(Icons.notes_rounded),
                         label: 'MD Editor',
                         onTap: () {
                           openEditor(context.read<MarkdownEditorController>());
                         },
-                      ),
-                      MenuAction(
-                        icon: const Icon(Icons.image),
-                        label: 'MemeMaker',
-                        onTap: () => MemeMakerPage.open(),
                       ),
                     ],
                   ),

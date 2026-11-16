@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 import 'dart:async';
 
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
+
 import 'package:dba2/core.dart' hide BoxShadow, BoxDecoration;
 import 'package:dba2/ui/votd/votd_controller.dart';
 import 'package:flutter/scheduler.dart';
@@ -561,6 +564,22 @@ class _VotdBannerState extends State<_VotdBanner>
       ),
     );
 
+    final image = Image.asset(
+      'assets/images/votd.webp',
+      fit: BoxFit.cover,
+      alignment: kVotdImageAlignment,
+      filterQuality: FilterQuality.medium,
+      opacity: AlwaysStoppedAnimation(kVotdImageOpacity),
+      errorBuilder: (_, _, _) => fallback,
+    );
+    final isAndroid = defaultTargetPlatform == TargetPlatform.android;
+
+    const double kVotdImageMaxWidth =
+        700; // logical px; the image never grows past this
+    const Color kVotdFillColor = Color(
+      0xFFEDE6D6,
+    ); // sample from the image's right edge
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
@@ -576,18 +595,56 @@ class _VotdBannerState extends State<_VotdBanner>
             child: Stack(
               fit: StackFit.expand,
               children: [
-                AnimatedBuilder(
-                  animation: _seconds,
-                  builder: _motion,
-                  child: RepaintBoundary(
-                    child: Image.asset(
-                      'assets/images/votd.webp',
-                      fit: BoxFit.cover,
-                      alignment: kVotdImageAlignment,
-                      opacity: AlwaysStoppedAnimation(kVotdImageOpacity),
-                      errorBuilder: (_, _, _) => fallback,
-                    ),
-                  ),
+                LayoutBuilder(
+                  builder: (context, box) {
+                    final w = math.min(box.maxWidth, kVotdImageMaxWidth);
+                    final needsFill = box.maxWidth > kVotdImageMaxWidth;
+                    return Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        const ColoredBox(color: kVotdFillColor),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: SizedBox(
+                            width: w,
+                            height: box.maxHeight,
+                            child: ClipRect(
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  AnimatedBuilder(
+                                    animation: _seconds,
+                                    builder: _motion,
+                                    child: isAndroid
+                                        ? RepaintBoundary(child: image)
+                                        : image,
+                                  ),
+                                  // Soft fade into the fill colour; no saveLayer, so it's cheap.
+                                  if (needsFill)
+                                    const Positioned(
+                                      right: 0,
+                                      top: 0,
+                                      bottom: 0,
+                                      width: 120,
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(
+                                            colors: [
+                                              Color(0x00EDE6D6),
+                                              kVotdFillColor,
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
                 // Own layer, so the text isn't re-rasterized every frame.
                 RepaintBoundary(

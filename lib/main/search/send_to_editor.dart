@@ -16,18 +16,34 @@ Future<void> sendToEditor(
 }) async {
   if (verses.isEmpty) return;
   await md.receiveVerses(verses, heading: heading, intro: intro);
+  if (!md.isOpen) {
+    md.pendingMode = MdViewMode.edit; // opening fresh -> edit mode
+  }
   openEditor(md);
 }
 
 /// Only one editor at a time: if it is open, just focus it.
-void openEditor(MarkdownEditorController md) {
+// void openEditor(MarkdownEditorController md) {
+//   if (md.isOpen) {
+//     md.focus.requestFocus();
+//     return;
+//   }
+//   md.isOpen = true; // set now so a quick second send can't push twice
+//   rootNavigatorKey.currentState?.push(
+//     MaterialPageRoute(builder: (_) => MarkdownEditorPage(controller: md)),
+//   );
+// }
+
+/// Only one editor at a time: if it is open, just focus it.
+/// The returned Future completes when the editor page is closed.
+Future<void> openEditor(MarkdownEditorController md) async {
   if (md.isOpen) {
     md.focus.requestFocus();
     return;
   }
   md.isOpen = true; // set now so a quick second send can't push twice
-  rootNavigatorKey.currentState?.push(
-    MaterialPageRoute(builder: (_) => MarkdownEditorPage(controller: md)),
+  await rootNavigatorKey.currentState?.push(
+    MaterialPageRoute<void>(builder: (_) => MarkdownEditorPage(controller: md)),
   );
 }
 

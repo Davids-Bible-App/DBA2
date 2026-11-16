@@ -2,7 +2,7 @@ import 'package:dba2/core.dart' hide BoxDecoration, BoxShadow;
 import 'package:dba2/components/audio/controllers/sleep_timer_controller.dart';
 import 'package:dba2/components/audio/ui/add_audio_sheet.dart';
 import 'package:dba2/components/audio/ui/sleep_timer_panel.dart';
-import 'package:dba2/components/docs/doc_view.dart';
+import 'package:dba2/components/docs/doc_viewer_modal_button.dart';
 import 'package:dba2/ui/widgets/toast.dart';
 import 'package:dba2/ui/extras/progress_glow.dart';
 import 'package:file_picker/file_picker.dart';

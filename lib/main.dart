@@ -1,5 +1,6 @@
 import 'package:dba2/components/ai/ai_prefs.dart';
 import 'package:dba2/components/meme_maker/meme_controller.dart';
+import 'package:dba2/main/gallery/documents/docs_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -77,6 +78,10 @@ Future<void> main() async {
 
         ChangeNotifierProvider<MarkdownEditorController>(
           create: (_) => MarkdownEditorController(storage: mdStorage),
+        ),
+        ChangeNotifierProvider<DocsController>(
+          lazy: false, // seeds the preset docs at startup
+          create: (_) => DocsController(prefs)..init(),
         ),
         ChangeNotifierProvider<MemeMakerController>(
           create: (_) => MemeMakerController(repo: profile, settings: settings),

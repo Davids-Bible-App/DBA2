@@ -11,7 +11,7 @@ import 'downloader.dart';
 import 'settings_store.dart';
 
 const defaultSystemPrompt =
-    'You are a helpful Bible study assistant. If uncertain, say so rather than fabricating information.';
+    'You are a helpful Bible study assistant. \nIf uncertain, say so rather than fabricating information. \nRecite all scripture in the king James version, \nkeeping the archaic phrasing intact. \nOnly use other translations when asked. ';
 
 enum PromptSource { override, file, builtIn }
 

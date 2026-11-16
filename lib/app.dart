@@ -24,6 +24,9 @@ import 'main/gallery/topics/topics_panel.dart';
 import 'main/gallery/bookmarks/bookmark_store.dart';
 import 'main/gallery/bookmarks/bookmarks_panel.dart';
 import 'main/gallery/bookmarks/sqlite_bookmark_repository.dart';
+
+import 'package:dba2/main/gallery/documents/docs_panel.dart';
+
 import 'main/gallery/sqlite_gallery_repository.dart';
 import 'ui/widgets/uni_verse.dart';
 
@@ -239,6 +242,10 @@ class _DavidsBibleApp2State extends State<DavidsBibleApp2> {
                             bible.goTo(v.bookId, v.chapter, verse: v.verse);
                             reveal.close();
                           },
+                        ),
+                        docs: const Material(
+                          type: MaterialType.transparency,
+                          child: DocsPanel(),
                         ),
                       ),
                     ),

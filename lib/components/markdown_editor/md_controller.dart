@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'md_theme.dart';
 
+enum MdViewMode { edit, split, preview }
+
 // ============================================================== storage ====
 abstract class MdStorage {
   Future<String?> read(String key);
@@ -53,7 +55,14 @@ class _Snap {
 /// Works as a TextInputFormatter so it behaves the same with a hardware
 /// keyboard (Windows) and the Android soft keyboard.
 class MdSmartListFormatter extends TextInputFormatter {
-  static final _marker = RegExp(r'^(\s*)([-*+] \[[ xX]\] |[-*+] |\d+\. |> )');
+  static final _marker = RegExp(
+    r'^(\s*)([-*+] \[[ xX]\] |(?:[-*+] ){2}|[-*+] |\d+\. |> )',
+  );
+
+  static final _nested = RegExp(r'^[-*+] [-*+] $');
+
+  /// "- - " is a nested bullet.
+  static bool isNested(String mk) => _nested.hasMatch(mk);
 
   static RegExpMatch? matchMarker(String line) => _marker.firstMatch(line);
 
@@ -90,6 +99,14 @@ class MdSmartListFormatter extends TextInputFormatter {
       final mk = m.group(2)!;
       final rest = line.substring(m[0]!.length);
       if (rest.trim().isEmpty) {
+        if (isNested(mk)) {
+          // Empty nested item + Enter = step back out to "- ".
+          final up = '$indent${mk.substring(0, 2)}';
+          return TextEditingValue(
+            text: o.substring(0, ls) + up + o.substring(c),
+            selection: TextSelection.collapsed(offset: ls + up.length),
+          );
+        }
         // Empty item + Enter = leave the list (marker removed).
         return TextEditingValue(
           text: o.substring(0, ls) + o.substring(c),
@@ -112,6 +129,14 @@ class MdSmartListFormatter extends TextInputFormatter {
       final line = o.substring(ls, c);
       final m = _marker.firstMatch(line);
       if (m == null || m[0]!.length != line.length) return newValue;
+      if (isNested(m.group(2)!)) {
+        // "- - " + Backspace -> "- ", and a second Backspace clears it.
+        final up = '${m.group(1)}${m.group(2)!.substring(0, 2)}';
+        return TextEditingValue(
+          text: o.substring(0, ls) + up + o.substring(c),
+          selection: TextSelection.collapsed(offset: ls + up.length),
+        );
+      }
       return TextEditingValue(
         text: o.substring(0, ls) + o.substring(c),
         selection: TextSelection.collapsed(offset: ls),
@@ -203,6 +228,23 @@ class MarkdownEditorController extends ChangeNotifier {
 
   /// True while a MarkdownEditorPage is on screen (one editor at a time).
   bool isOpen = false;
+
+  /// Registered by MarkdownEditorPage while it is on screen.
+  VoidCallback? requestClose;
+
+  /// True when the editor was closed by a goto (so callers don't reopen the sidebar).
+  bool closedByGoto = false;
+
+  /// Closes the editor page if it is open; does nothing otherwise.
+  void closeIfOpen() {
+    if (isOpen) requestClose?.call();
+  }
+
+  /// Path of the open document, or null = the scratch pad (stored as before).
+  final ValueNotifier<String?> docPath = ValueNotifier(null);
+
+  /// "Open in this mode next time the page appears." The page consumes it.
+  MdViewMode? pendingMode;
 
   /// True once the user has actually focused the editor this session.
   /// Until then the stored selection is stale and invisible.
@@ -376,8 +418,21 @@ class MarkdownEditorController extends ChangeNotifier {
 
   Future<void> _persist({bool flushHistory = false}) async {
     _saveTimer?.cancel();
-    // Capture everything synchronously so it is safe even if we get disposed.
     final t = text.text;
+
+    final path = docPath.value;
+    if (path != null) {
+      // A real document: write straight to its .md file (no undo-history blob).
+      if (!_disposed) saveState.value = MdSaveState.saving;
+      try {
+        await File(path).writeAsString(t);
+        if (!_disposed && text.text == t) saveState.value = MdSaveState.saved;
+      } catch (_) {
+        if (!_disposed) saveState.value = MdSaveState.unsaved;
+      }
+      return;
+    }
+
     final data = <String, String>{'$storageKey.text': t};
     if (flushHistory && _historyDirty) {
       _historyTimer?.cancel();
@@ -538,6 +593,7 @@ class MarkdownEditorController extends ChangeNotifier {
     String? intro,
   }) async {
     await init(); // settings are loaded by now
+
     final md = formatVerses(
       verses,
       stacked: stacked.value,
@@ -686,7 +742,9 @@ class MarkdownEditorController extends ChangeNotifier {
     _applyBlock(r, lines, out);
   }
 
-  static final _anyMarker = RegExp(r'^(?:[-*+] \[[ xX]\] |[-*+] |\d+\. |> ?)');
+  static final _anyMarker = RegExp(
+    r'^(?:[-*+] \[[ xX]\] |(?:[-*+] ){2}|[-*+] |\d+\. |> ?)',
+  );
   static final _bulletRe = RegExp(r'^[-*+] (?!\[[ xX]\] )');
   static final _taskRe = RegExp(r'^[-*+] \[[ xX]\] ');
   static final _orderedRe = RegExp(r'^\d+\. ');
@@ -813,8 +871,14 @@ class MarkdownEditorController extends ChangeNotifier {
     if (m != null) {
       final rest = line.substring(m[0]!.length);
       if (rest.trim().isEmpty) {
-        // empty item: remove the marker (same as pressing Enter on it)
-        _apply(t.replaceRange(ls, le, ''), TextSelection.collapsed(offset: ls));
+        final mk = m.group(2)!;
+        final repl = MdSmartListFormatter.isNested(mk)
+            ? '${m.group(1)}${mk.substring(0, 2)}'
+            : '';
+        _apply(
+          t.replaceRange(ls, le, repl),
+          TextSelection.collapsed(offset: ls + repl.length),
+        );
         return;
       }
       final ins =
@@ -946,6 +1010,51 @@ class MarkdownEditorController extends ChangeNotifier {
     return file.name;
   }
 
+  /// Loads [t] as a fresh document: no undo history, cursor at the start.
+  void _loadDocument(String t) {
+    _snapTimer?.cancel();
+    _saveTimer?.cancel();
+    _historyTimer?.cancel();
+    _previewTimer?.cancel();
+    _lastText = t; // set first so the text listener ignores the change below
+    text.value = TextEditingValue(
+      text: t,
+      selection: const TextSelection.collapsed(offset: 0),
+    );
+    cursorPlaced = false;
+    previewText.value = t;
+    wordCount.value = countWords(t);
+    _history
+      ..clear()
+      ..add(_Snap(t, 0, 0));
+    _index = 0;
+    _historyDirty = false;
+    saveState.value = MdSaveState.saved;
+    notifyListeners();
+  }
+
+  /// Saves whatever is open, then loads [path]. Nothing is ever lost.
+  Future<void> openDoc(String path, {bool edit = false}) async {
+    await init();
+    pendingMode = edit ? MdViewMode.edit : MdViewMode.preview;
+    if (docPath.value != path) {
+      await saveNow();
+      final t = await File(path).readAsString();
+      docPath.value = path;
+      _loadDocument(t);
+    }
+    documentReplaced.value++; // page resets scroll + applies pendingMode
+  }
+
+  /// Back to the scratch pad (also used before deleting the open doc).
+  Future<void> closeDoc() async {
+    if (docPath.value == null) return;
+    await saveNow();
+    docPath.value = null;
+    _loadDocument(await storage.read('$storageKey.text') ?? '');
+    documentReplaced.value++;
+  }
+
   /// Re-reads everything from storage (used after a profile import).
   Future<void> reloadFromStorage() async {
     if (_initFuture == null) return; // never opened yet: init() will read fresh
@@ -1026,6 +1135,7 @@ class MarkdownEditorController extends ChangeNotifier {
     _saveTimer?.cancel();
     _previewTimer?.cancel();
     _historyTimer?.cancel();
+    docPath.dispose();
     text.removeListener(_onTextChanged);
     text.removeListener(_updateCursor);
     cursor.dispose();

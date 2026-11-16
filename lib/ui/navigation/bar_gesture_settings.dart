@@ -50,6 +50,9 @@ enum BarAction {
 
   const BarAction(this.label);
   final String label;
+
+  /// Actions that only make sense when the on-device AI can run.
+  bool get needsAi => this == BarAction.bibleAi;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

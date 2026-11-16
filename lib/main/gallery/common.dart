@@ -1,5 +1,6 @@
 import 'package:dba2/ui/widgets/overlay_lock.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'gallery_controller.dart';
 
@@ -13,25 +14,27 @@ Future<bool> confirmDialog(
   final cs = Theme.of(context).colorScheme;
   final r = await showLockedDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          style: destructive
-              ? FilledButton.styleFrom(
-                  backgroundColor: cs.error,
-                  foregroundColor: cs.onError,
-                )
-              : null,
-          onPressed: () => Navigator.pop(ctx, true),
-          child: Text(confirmLabel),
-        ),
-      ],
+    builder: (ctx) => EscapeToClose(
+      child: AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: destructive
+                ? FilledButton.styleFrom(
+                    backgroundColor: cs.error,
+                    foregroundColor: cs.onError,
+                  )
+                : null,
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
     ),
   );
   return r ?? false;
@@ -64,23 +67,26 @@ class _PromptDialogState extends State<_PromptDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
-    content: TextField(
-      controller: _c,
-      autofocus: true,
-      onSubmitted: (v) => Navigator.pop(context, v),
+  Widget build(BuildContext context) => EscapeToClose(
+    autofocus: false, // the TextField below grabs focus itself
+    child: AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _c,
+        autofocus: true,
+        onSubmitted: (v) => Navigator.pop(context, v),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _c.text),
+          child: const Text('Save'),
+        ),
+      ],
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        onPressed: () => Navigator.pop(context, _c.text),
-        child: const Text('Save'),
-      ),
-    ],
   );
 }
 
@@ -146,6 +152,23 @@ class GallerySearchField extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Wrap a dialog so Escape always cancels it (and nothing underneath reacts).
+class EscapeToClose extends StatelessWidget {
+  const EscapeToClose({super.key, required this.child, this.autofocus = true});
+  final Widget child;
+  // false when the dialog has its own autofocus TextField
+  final bool autofocus;
+
+  @override
+  Widget build(BuildContext context) => CallbackShortcuts(
+    bindings: {
+      const SingleActivator(LogicalKeyboardKey.escape): () =>
+          Navigator.maybePop(context),
+    },
+    child: autofocus ? Focus(autofocus: true, child: child) : child,
+  );
 }
 
 // ── ⋮ menu ────────────────────────────────────────────────────────────────────

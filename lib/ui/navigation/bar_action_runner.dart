@@ -1,3 +1,4 @@
+import 'package:dba2/components/ai/ai_prefs.dart';
 import 'package:dba2/main/addons/addon_controller.dart';
 import 'package:dba2/main/addons/addon_store.dart';
 import 'package:dba2/components/ai/ai_launcher.dart';
@@ -61,7 +62,9 @@ class BarActionRunner {
       case BarAction.history:
         showHistorySheet(context);
       case BarAction.bibleAi:
-        context.read<AiLauncher>().open();
+        if (context.read<AiPrefs>().visible) {
+          context.read<AiLauncher>().open();
+        }
       case BarAction.mdEditor:
         openEditor(context.read<MarkdownEditorController>());
       case BarAction.mememaker:

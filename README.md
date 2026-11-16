@@ -5,8 +5,6 @@ Not on Android PlayStore Yet!
 
 Windows Version now available on Microsoft Store.
 
-Store deep link: ms-windows-store://pdp/?productid=9NK5B1B0FRVS
-
 [Microsoft Web Store URL](https://apps.microsoft.com/detail/9NK5B1B0FRVS)
 
 

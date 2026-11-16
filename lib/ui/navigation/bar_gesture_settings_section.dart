@@ -1,3 +1,4 @@
+import 'package:dba2/components/ai/ai_prefs.dart';
 import 'package:dba2/core.dart';
 import 'package:dba2/ui/navigation/bar_gesture_settings.dart';
 import 'package:dba2/ui/settings/settings_kit.dart';
@@ -9,6 +10,11 @@ class BarGestureSettingsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<BarGestureSettings>();
+    // visible = device can run the AI AND the user has it switched on.
+    final aiOn = context.watch<AiPrefs>().visible;
+
+    // Hide AI-only actions (BibleChat) unless the chat is usable.
+    final choices = BarAction.values.where((a) => aiOn || !a.needsAi).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -22,8 +28,13 @@ class BarGestureSettingsSection extends StatelessWidget {
               for (final g in BarGesture.values)
                 SettingsDropdownTile<BarAction>(
                   title: g.label(side),
-                  value: settings.actionFor(side, g),
-                  items: BarAction.values,
+                  // Never pass a value that isn't in `items`, or Flutter
+                  // throws an assertion error (e.g. a saved BibleChat gesture
+                  // imported from another device).
+                  value: choices.contains(settings.actionFor(side, g))
+                      ? settings.actionFor(side, g)
+                      : BarAction.none,
+                  items: choices,
                   labelOf: (a) => a.label,
                   onChanged: (a) => settings.setAction(side, g, a),
                 ),
