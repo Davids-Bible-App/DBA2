@@ -1,7 +1,7 @@
 import 'package:dba2/core.dart'; // rootNavigatorKey (adjust if it lives elsewhere)
 import 'package:dba2/ui/widgets/overlay_lock.dart';
 import 'package:dba2/ui/widgets/toast.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'ai_prefs.dart';
 import 'ai_services.dart';

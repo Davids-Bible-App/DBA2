@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// ALL Meme Maker styling lives here. Tweak a value, hot-reload, done.
 /// Light and dark are two const instances at the bottom of the class.

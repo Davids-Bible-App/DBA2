@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:dba2/main/services/chapter_reader.dart';
 import 'package:dba2/main/reader_gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3lib;
 
@@ -189,13 +189,13 @@ class BibleController extends ChangeNotifier {
 
   // ---- Navigation ---------------------------------------------------------
 
-  void goTo(String bookId, int chapterNumber, {int? verse}) {
+  void goTo(String bookId, int chapterNumber, {int? verse, bool log = true}) {
     if (_db == null) return;
     beforeGoTo?.call();
     selectedBookId = bookId;
     selectedChapter = chapterNumber;
     _pendingVerse = verse;
-    _loadChapter();
+    _loadChapter(log: log);
   }
 
   /// Set in shared_state.dart: reports every place the reader lands on.
@@ -237,7 +237,7 @@ class BibleController extends ChangeNotifier {
     return true;
   }
 
-  void _loadChapter() {
+  void _loadChapter({bool log = false}) {
     selection.clear();
     verseGoto.reset();
     chapter = _readChapter();
@@ -247,7 +247,9 @@ class BibleController extends ChangeNotifier {
 
     final v = _pendingVerse;
     _pendingVerse = null;
-    onVisit?.call(translationId, selectedBookId, selectedChapter, v ?? 1);
+    if (log) {
+      onVisit?.call(translationId, selectedBookId, selectedChapter, v ?? 1);
+    }
 
     if (v != null) {
       WidgetsBinding.instance.addPostFrameCallback(

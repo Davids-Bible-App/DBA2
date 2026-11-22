@@ -21,7 +21,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   // Turning this off, stops windows app from being laggy
   // But now Graphics look terrible. FIX: Use Medium: filterQuality: FilterQuality.medium,
-  project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
+  // Updated from Flutter 2.4.9 to 3.5.0 Impeller now works without lag.
+  // project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
 
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();

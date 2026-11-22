@@ -1,7 +1,7 @@
 import 'package:dba2/themes/app_theme.dart';
 import 'package:dba2/ui/widgets/toast.dart';
 import 'package:dba2/ui/settings/settings_kit.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';

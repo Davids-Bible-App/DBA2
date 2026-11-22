@@ -1,6 +1,6 @@
 import 'package:dba2/ui/helpers/word_color.dart';
 import 'package:dba2/ui/widgets/draggable_snap_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../controllers/audio_controller.dart';
 import '../services/audio_catalog.dart';

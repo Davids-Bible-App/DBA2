@@ -1,5 +1,5 @@
 // Re-export core framework & packages used across UI widgets
-export 'package:flutter/material.dart';
+export 'package:material_ui/material_ui.dart';
 export 'package:flutter/widgets.dart';
 export 'package:provider/provider.dart';
 

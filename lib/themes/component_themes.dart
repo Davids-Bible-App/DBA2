@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One place for app-wide component styling. Call [apply] from AppTheme.
 /// Colours come from the ColorScheme, so light/dark follow automatically

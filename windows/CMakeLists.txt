@@ -111,3 +111,14 @@ install(DIRECTORY "${PROJECT_BUILD_DIR}/${FLUTTER_ASSET_DIR_NAME}"
 install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   CONFIGURATIONS Profile;Release
   COMPONENT Runtime)
+
+# Bundle the llama.cpp engine next to the exe: <exe folder>\engine\
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/../tools/engine/"
+  DESTINATION "${CMAKE_INSTALL_PREFIX}/engine"
+  COMPONENT Runtime)
+
+# MSIX tile/logo PNGs -> <exe folder>\Images\
+# install(DIRECTORY "${PROJECT_SOURCE_DIR}/../tools/logo/WinImages/"
+#   DESTINATION "${CMAKE_INSTALL_PREFIX}/Images"
+#   COMPONENT Runtime
+#   FILES_MATCHING PATTERN "*.png")

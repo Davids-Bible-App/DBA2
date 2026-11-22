@@ -40,6 +40,8 @@ class LlmEngine extends ChangeNotifier {
   String? serverExe;
   bool get installed => serverExe != null;
 
+  int? _lastExit;
+
   void setServerExe(String path) {
     serverExe = path;
     notifyListeners();
@@ -134,7 +136,9 @@ class LlmEngine extends ChangeNotifier {
       if (gen != _generation) return;
       if (!ok) {
         throw AiException(
-          'Failed to load $name: ${_log.reversed.take(3).toList().reversed.join(' | ')}',
+          'Failed to load $name '
+          '(exit ${_lastExit == null ? '?' : '0x${(_lastExit! & 0xFFFFFFFF).toRadixString(16)}'}): '
+          '${_log.reversed.take(3).toList().reversed.join(' | ')}',
         );
       }
 
@@ -210,6 +214,7 @@ class LlmEngine extends ChangeNotifier {
 
     var dead = false;
     proc.exitCode.then((code) {
+      _lastExit = code;
       dead = true;
       if (identical(_proc, proc) && status == EngineStatus.ready) {
         _proc = null;

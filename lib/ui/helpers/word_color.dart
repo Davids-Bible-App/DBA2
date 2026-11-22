@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A custom model used to map a keyword to its specific individual [TextStyle].
 class KeywordStyle {

@@ -1,7 +1,7 @@
 import 'package:dba2/main/controllers/split_controller.dart';
 import 'package:dba2/ui/widgets/toast.dart';
 import 'package:dba2/ui/widgets/draggable_snap_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3lib;
 
@@ -9,6 +9,11 @@ import 'package:dba2/main/addons/addon_controller.dart';
 import 'package:dba2/main/addons/addon_store.dart';
 import 'package:dba2/main/controllers/bible_controller.dart';
 import 'package:dba2/ui/translations/services/translation_catalog.dart';
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 // ---------------------------------------------------------------------------
 // MODEL: "GEN.4.1" or "GEN.4.25-GEN.4.26"
@@ -114,35 +119,23 @@ class CrossRefRepository {
 }
 
 /// Reopens the last cross reference lookup. Safe to call from any button.
+/// Reopens the last cross reference lookup. Safe to call from any button.
 Future<void> reopenLastCrossRefSheet(BuildContext context) async {
-  final last = CrossRefMemory.instance.last;
+  final memory = CrossRefMemory.instance;
+  await memory.ensureLoaded(); // reads the saved history on first use
+  final last = memory.last;
   if (last == null) {
     showToast('No cross reference lookup yet');
     return;
   }
-  final bible = context.read<BibleController>();
-  final split = context.read<SplitController>();
-
-  // Use the pane's text if the lookup came from a second pane that is
-  // still open; otherwise fall back to the primary translation.
-  String Function(String, int, int, int)? textOf;
-  String? abbr;
-  for (final p in split.panes) {
-    if (p.id == last.translationId) {
-      textOf = p.passageText;
-      abbr = p.info.abbr;
-    }
-  }
-
+  if (!context.mounted) return; // we awaited, so check the context is alive
   return showCrossRefSheet(
     context,
-    bible: bible,
+    bible: context.read<BibleController>(),
     bookId: last.bookId,
     chapter: last.chapter,
     verse: last.verse,
     translationId: last.translationId,
-    textOf: textOf,
-    abbr: abbr,
   );
 }
 
@@ -207,7 +200,7 @@ class _ChapterCrossRefsState extends State<ChapterCrossRefs> {
 }
 
 // ---------------------------------------------------------------------------
-// SHEET
+// LOOKUP HISTORY (remembered between app launches)
 // ---------------------------------------------------------------------------
 class CrossRefLookup {
   const CrossRefLookup({
@@ -220,42 +213,151 @@ class CrossRefLookup {
   final int chapter;
   final int verse;
   final String translationId; // which pane/translation it came from
+
+  bool sameAs(CrossRefLookup o) =>
+      bookId == o.bookId &&
+      chapter == o.chapter &&
+      verse == o.verse &&
+      translationId == o.translationId;
+
+  Map<String, dynamic> toJson() => {
+    'b': bookId,
+    'c': chapter,
+    'v': verse,
+    't': translationId,
+  };
+
+  /// Returns null for anything malformed, so bad saved data is just skipped.
+  static CrossRefLookup? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final b = j['b'], c = j['c'], v = j['v'], t = j['t'];
+    if (b is String && c is int && v is int && t is String) {
+      return CrossRefLookup(
+        bookId: b,
+        chapter: c,
+        verse: v,
+        translationId: t,
+      );
+    }
+    return null;
+  }
 }
 
 class CrossRefMemory {
   CrossRefMemory._();
   static final instance = CrossRefMemory._();
-  CrossRefLookup? last;
+
+  static const int maxItems = 20;
+  static const _kKey = 'crossRefHistory';
+
+  final List<CrossRefLookup> _items = [];
+  int _index = -1; // which item is "current"; -1 = no history yet
+  Future<void>? _loading;
+
+  /// The current lookup (what "reopen last" shows).
+  CrossRefLookup? get last => _index >= 0 ? _items[_index] : null;
+
+  bool get canGoPrev => _index > 0;
+  bool get canGoNext => _index >= 0 && _index < _items.length - 1;
+  int get length => _items.length;
+  int get position => _index + 1; // 1-based, for "3 of 7"
+
+  /// Loads the saved history once. Safe to call many times.
+  Future<void> ensureLoaded() => _loading ??= _load();
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_kKey);
+      if (raw == null) return;
+      final data = jsonDecode(raw) as Map<String, dynamic>;
+      final list = (data['items'] as List?) ?? const [];
+      _items
+        ..clear()
+        ..addAll(list.map(CrossRefLookup.fromJson).whereType<CrossRefLookup>());
+      final saved = (data['index'] as int?) ?? _items.length - 1;
+      _index = _items.isEmpty ? -1 : saved.clamp(0, _items.length - 1);
+    } catch (e) {
+      debugPrint('Unable to load cross ref history: $e');
+    }
+  }
+
+  Future<void> _save() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _kKey,
+        jsonEncode({
+          'index': _index,
+          'items': [for (final i in _items) i.toJson()],
+        }),
+      );
+    } catch (e) {
+      debugPrint('Unable to save cross ref history: $e');
+    }
+  }
+
+  /// Adds a new lookup at the end (oldest dropped beyond [maxItems]).
+  void push(CrossRefLookup l) {
+    final cur = last;
+    if (cur != null && cur.sameAs(l)) return; // already the current one
+    _items.add(l);
+    while (_items.length > maxItems) {
+      _items.removeAt(0);
+    }
+    _index = _items.length - 1;
+    unawaited(_save());
+  }
+
+  CrossRefLookup? prev() {
+    if (!canGoPrev) return null;
+    _index--;
+    unawaited(_save());
+    return last;
+  }
+
+  CrossRefLookup? next() {
+    if (!canGoNext) return null;
+    _index++;
+    unawaited(_save());
+    return last;
+  }
 }
 
+// ---------------------------------------------------------------------------
+// SHEET
+// ---------------------------------------------------------------------------
 Future<void> showCrossRefSheet(
   BuildContext context, {
   required BibleController bible,
   required String bookId,
   required int chapter,
   required int verse,
+  String? translationId,
+  // Kept only so any older callers still compile. The sheet now works out
+  // the text and abbreviation itself from the translationId.
   String Function(String bk, int ch, int start, int end)? textOf,
   String? abbr,
-  String? translationId,
-}) {
-  CrossRefMemory.instance.last = CrossRefLookup(
+}) async {
+  final memory = CrossRefMemory.instance;
+  await memory.ensureLoaded();
+
+  final lookup = CrossRefLookup(
     bookId: bookId,
     chapter: chapter,
     verse: verse,
     translationId: translationId ?? bible.translationId,
   );
+  memory.push(lookup);
+
+  if (!context.mounted) return;
+  final split = context.read<SplitController>();
+
   return showModalSnapSheet<void>(
     context: context,
     positions: .two(min: 0.5, max: 0.9, starting: 0.5),
     sheetKey: 'crossRef',
-    builder: (_) => CrossRefSheet(
-      bible: bible,
-      bookId: bookId,
-      chapter: chapter,
-      verse: verse,
-      textOf: textOf,
-      abbr: abbr,
-    ),
+    builder: (_) => CrossRefSheet(bible: bible, split: split, initial: lookup),
   );
 }
 
@@ -263,28 +365,58 @@ class CrossRefSheet extends StatefulWidget {
   const CrossRefSheet({
     super.key,
     required this.bible,
-    required this.bookId,
-    required this.chapter,
-    required this.verse,
-    this.textOf,
-    this.abbr,
+    required this.split,
+    required this.initial,
   });
 
   final BibleController bible;
-  final String bookId;
-  final int chapter;
-  final int verse;
-  final String Function(String bk, int ch, int start, int end)? textOf;
-  final String? abbr;
+  final SplitController split;
+  final CrossRefLookup initial;
 
   @override
   State<CrossRefSheet> createState() => _CrossRefSheetState();
 }
 
+/// Keeps a fixed-height header pinned at the top of a CustomScrollView.
+class _PinnedHeader extends SliverPersistentHeaderDelegate {
+  _PinnedHeader({required this.height, required this.child});
+
+  final double height;
+  final Widget child;
+
+  @override
+  double get minExtent => height;
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) => child;
+
+  // The child changes when you press Prev/Next, so always rebuild.
+  @override
+  bool shouldRebuild(covariant _PinnedHeader old) => true;
+}
+
 class _CrossRefSheetState extends State<CrossRefSheet> {
-  // Created ONCE, so rebuilds don't re-query the database.
-  late final Future<List<CrossRefTarget>> _refs = CrossRefRepository.instance
-      .refsFor(widget.bookId, widget.chapter, widget.verse);
+  late CrossRefLookup _look = widget.initial;
+  // Replaced only when the lookup changes, so rebuilds don't re-query the db.
+  late Future<List<CrossRefTarget>> _refs = _load(_look);
+
+  Future<List<CrossRefTarget>> _load(CrossRefLookup l) =>
+      CrossRefRepository.instance.refsFor(l.bookId, l.chapter, l.verse);
+
+  /// Switch the sheet to another lookup (used by Prev/Next).
+  void _show(CrossRefLookup? l) {
+    if (l == null) return;
+    setState(() {
+      _look = l;
+      _refs = _load(l);
+    });
+  }
 
   String _bookName(String id) {
     for (final b in widget.bible.books) {
@@ -293,23 +425,38 @@ class _CrossRefSheetState extends State<CrossRefSheet> {
     return id;
   }
 
-  void _jump(CrossRefTarget t) {
-    // Use the id exactly as the controller knows it.
+  /// Text + abbreviation for the current lookup: the pane it came from if
+  /// that pane is still open, otherwise the primary translation.
+  ({String Function(String, int, int, int) textOf, String abbr}) _source() {
+    for (final p in widget.split.panes) {
+      if (p.id == _look.translationId) {
+        return (textOf: p.passageText, abbr: p.info.abbr);
+      }
+    }
+    final bible = widget.bible;
+    return (
+      textOf: bible.passageText,
+      abbr: bible.hasTranslation
+          ? translationFor(bible.translationId).abbr
+          : '',
+    );
+  }
+
+  /// Closes the sheet and takes the reader to a verse.
+  void _openVerse(String bookId, int chapter, int verse) {
     final book = widget.bible.books.where(
-      (b) => b.id.toUpperCase() == t.bookId.toUpperCase(),
+      (b) => b.id.toUpperCase() == bookId.toUpperCase(),
     );
     if (book.isEmpty) return;
     Navigator.of(context).pop(); // close the sheet first
-    widget.bible.goTo(book.first.id, t.chapter, verse: t.startVerse);
+    widget.bible.goTo(book.first.id, chapter, verse: verse, log: true);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final bible = widget.bible;
-    final abbr =
-        widget.abbr ??
-        (bible.hasTranslation ? translationFor(bible.translationId).abbr : '');
+    final mem = CrossRefMemory.instance;
+    final src = _source();
 
     return FutureBuilder<List<CrossRefTarget>>(
       future: _refs,
@@ -320,18 +467,95 @@ class _CrossRefSheetState extends State<CrossRefSheet> {
 
         return CustomScrollView(
           slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-                child: Text(
-                  '($n) ${n == 1 ? 'Cross Reference' : 'Cross References'} '
-                  '· ${_bookName(widget.bookId)} ${widget.chapter}:${widget.verse}',
-                  style: theme.textTheme.titleMedium,
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _PinnedHeader(
+                height: 68,
+                child: Material(
+                  // Opaque, so the list doesn't show through when it scrolls under.
+                  color:
+                      theme.bottomSheetTheme.backgroundColor ??
+                      theme.colorScheme.surface,
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Row(
+                          children: [
+                            IconButton(
+                              tooltip: 'Previous lookup',
+                              icon: const Icon(Icons.chevron_left),
+                              onPressed: mem.canGoPrev
+                                  ? () => _show(mem.prev())
+                                  : null,
+                            ),
+                            Expanded(
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () => _openVerse(
+                                  _look.bookId,
+                                  _look.chapter,
+                                  _look.verse,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text.rich(
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        TextSpan(
+                                          style: theme.textTheme.titleMedium,
+                                          children: [
+                                            TextSpan(
+                                              text:
+                                                  '($n) ${n == 1 ? 'Cross Reference' : 'Cross References'} · ',
+                                            ),
+                                            TextSpan(
+                                              text:
+                                                  '${_bookName(_look.bookId)} ${_look.chapter}:${_look.verse}',
+                                              style: TextStyle(
+                                                color:
+                                                    theme.colorScheme.primary,
+                                                decoration:
+                                                    TextDecoration.underline,
+                                                decorationColor:
+                                                    theme.colorScheme.primary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (mem.length > 1)
+                                        Text(
+                                          'Lookup ${mem.position} of ${mem.length}',
+                                          style: theme.textTheme.bodySmall,
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Next lookup',
+                              icon: const Icon(Icons.chevron_right),
+                              onPressed: mem.canGoNext
+                                  ? () => _show(mem.next())
+                                  : null,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Divider(height: 1, color: Colors.grey.shade500),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            SliverToBoxAdapter(
-              child: Divider(height: 10, color: Colors.grey.shade500),
             ),
             if (!done)
               const SliverToBoxAdapter(
@@ -357,15 +581,15 @@ class _CrossRefSheetState extends State<CrossRefSheet> {
                   final label =
                       '${_bookName(t.bookId)} '
                       '${t.chapter}:${t.startVerse}$range'
-                      '${abbr.isEmpty ? '' : ' ($abbr)'}';
-                  final text = (widget.textOf ?? bible.passageText)(
+                      '${src.abbr.isEmpty ? '' : ' (${src.abbr})'}';
+                  final text = src.textOf(
                     t.bookId,
                     t.chapter,
                     t.startVerse,
                     t.endVerse,
                   );
                   return InkWell(
-                    onTap: () => _jump(t),
+                    onTap: () => _openVerse(t.bookId, t.chapter, t.startVerse),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,

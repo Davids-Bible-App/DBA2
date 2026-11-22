@@ -32,7 +32,12 @@ class HistorySheet extends StatelessWidget {
     if (e.translationId != bible.translationId) {
       await bible.setTranslation(e.translationId);
     }
-    bible.goTo(e.bookId, e.chapter, verse: e.verseId); // scrolls + glows
+    bible.goTo(
+      e.bookId,
+      e.chapter,
+      verse: e.verseId,
+      log: true,
+    ); // scrolls + glows
   }
 
   Future<void> _confirmClear(BuildContext context) async {

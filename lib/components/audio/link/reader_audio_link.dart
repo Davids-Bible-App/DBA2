@@ -22,7 +22,7 @@ class ReaderAudioLink {
     if (bookIndex < 0 || bookIndex >= audio.books.length) return;
     final bookId = audio.books[bookIndex].id;
     if (bible.selectedBookId != bookId || bible.selectedChapter != chapter) {
-      bible.goTo(bookId, chapter);
+      bible.goTo(bookId, chapter, log: false);
     }
   }
 

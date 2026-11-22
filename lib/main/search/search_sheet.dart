@@ -7,7 +7,7 @@ import 'package:dba2/main/controllers/bible_controller.dart';
 import 'package:dba2/ui/widgets/draggable_snap_sheet.dart';
 import 'package:dba2/ui/translations/services/translation_store.dart';
 import 'package:dba2/ui/widgets/uni_verse.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -227,7 +227,7 @@ class _SearchSheetState extends State<SearchSheet> {
     _focus.unfocus();
     final bible = _c.bible;
     _close();
-    bible.goTo(h.bookId, h.chapter, verse: h.verse);
+    bible.goTo(h.bookId, h.chapter, verse: h.verse, log: true);
   }
 
   void _send(SendVerses? cb) {

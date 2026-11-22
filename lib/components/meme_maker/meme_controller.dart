@@ -6,7 +6,7 @@ import 'dart:ui' as ui;
 import 'package:dba2/storage/profile/profile.dart';
 import 'package:dba2/storage/profile/profile_settings.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show Colors;
+import 'package:material_ui/material_ui.dart' show Colors;
 import 'package:google_fonts/google_fonts.dart';
 
 import 'meme_models.dart';

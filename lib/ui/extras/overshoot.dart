@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // ─── Settings ────────────────────────────────────────────────────────────
 /// How far the hidden extension reaches past the edge (logical px).

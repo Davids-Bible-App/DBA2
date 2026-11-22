@@ -380,7 +380,14 @@ class _DocsPanelState extends State<DocsPanel> {
         ),
       ],
     ),
-    child: child,
+    // Rows paint their background and ripples on THIS Material, which sits
+    // inside the decorated box (fixes the assertion) and clips to the list
+    // area (fixes the bleed over the group title).
+    child: Material(
+      type: MaterialType.transparency,
+      clipBehavior: Clip.hardEdge,
+      child: child,
+    ),
   );
 
   /// Animated open/close. Closed content is not built at all (cheap).

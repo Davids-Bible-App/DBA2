@@ -4,7 +4,7 @@ import 'package:dba2/storage/profile/profile.dart';
 import 'package:dba2/storage/profile/profile_settings.dart';
 import 'package:dba2/main/controllers/bible_controller.dart';
 import 'package:dba2/ui/translations/services/translation_store.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

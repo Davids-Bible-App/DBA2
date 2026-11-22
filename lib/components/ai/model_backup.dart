@@ -34,11 +34,12 @@ class ModelBackup {
   }
 
   static Future<bool> _exportDesktop(File model, String filename) async {
-    final String? folder = await FilePicker.getDirectoryPath(
+    final Uri? folderUri = await FilePicker.pickDirectory(
       dialogTitle: 'Choose a folder for the model backup',
     );
-    if (folder == null) return false; // cancelled
+    if (folderUri == null) return false; // cancelled
 
+    final folder = folderUri.toFilePath(); // Uri -> "C:\Users\..."
     final destPath = p.join(folder, filename);
 
     // Never copy a file onto itself: that would wipe the model.

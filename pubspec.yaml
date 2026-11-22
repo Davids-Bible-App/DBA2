@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 2.0.2+045
+version: 2.0.5+048
 
 environment:
   sdk: ^3.13.4
@@ -56,24 +56,26 @@ dependencies:
   google_fonts: ^9.0.0
   flutter_colorpicker: ^1.1.0
   image: ^4.12.0
+  material_ui: ^1.11.1
 
 msix_config:
   display_name: "David's Bible App v2"
   publisher_display_name: Aver
   identity_name: Aver.DavidsBibleApp2
   publisher: CN=0EEE82B6-78B6-4BC7-BE7D-6016E00A365F
-  msix_version: 2.0.2.0
-  vs_generated_images_folder_path: tools/logo/WinImages
+  msix_version: 2.0.5.0
+  logo_path: tools/logo/legacy-icon.png
   capabilities: internetClient      # only if your app needs it
+# Script now copies the icon here: [windows\runner\resources\app_icon.ico]
 
 flutter_launcher_icons:
   android: true
   ios: false
-  image_path: "tools/logo/AndroidImages/legacy-icon.png"
+  image_path: "tools/logo/legacy-icon.png"
   min_sdk_android: 21
-  adaptive_icon_background: "tools/logo/AndroidImages/ic_background.png"
-  adaptive_icon_foreground: "tools/logo/AndroidImages/ic_foreground.png"
-  adaptive_icon_monochrome: "tools/logo/AndroidImages/ic_monochrome.png"
+  adaptive_icon_background: "tools/logo/ic_background.png"
+  adaptive_icon_foreground: "tools/logo/ic_foreground.png"
+  adaptive_icon_monochrome: "tools/logo/ic_monochrome.png"
   windows:
     generate: false
 

@@ -1,5 +1,5 @@
 import 'package:dba2/components/meme_maker/meme_image_strip.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'meme_controller.dart';
 import 'meme_models.dart';

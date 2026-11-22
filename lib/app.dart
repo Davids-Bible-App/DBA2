@@ -115,7 +115,7 @@ class _DavidsBibleApp2State extends State<DavidsBibleApp2> {
     if (tr.isNotEmpty && tr != bible.translationId) {
       await bible.setTranslation(tr);
     }
-    bible.goTo(v.bookId, v.chapter, verse: v.verseId);
+    bible.goTo(v.bookId, v.chapter, verse: v.verseId, log: true);
     reveal.close();
   }
 
@@ -239,7 +239,12 @@ class _DavidsBibleApp2State extends State<DavidsBibleApp2> {
                                 v.translationId != bible.translationId) {
                               await bible.setTranslation(v.translationId);
                             }
-                            bible.goTo(v.bookId, v.chapter, verse: v.verse);
+                            bible.goTo(
+                              v.bookId,
+                              v.chapter,
+                              verse: v.verse,
+                              log: true,
+                            );
                             reveal.close();
                           },
                         ),

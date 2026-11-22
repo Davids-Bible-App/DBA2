@@ -1,4 +1,7 @@
-import 'package:flutter/material.dart';
+// lib/services/windows/window_persistence_service.dart
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
@@ -9,6 +12,9 @@ class WindowPersistenceService with WindowListener {
   factory WindowPersistenceService() => _instance;
   WindowPersistenceService._internal();
 
+  SharedPreferences? _prefs;
+  Timer? _saveTimer;
+
   /// Initialize and restore window geometry and state
   static Future<void> initialize({
     required Size defaultSize,
@@ -18,6 +24,8 @@ class WindowPersistenceService with WindowListener {
     await windowManager.ensureInitialized();
 
     final prefs = await SharedPreferences.getInstance();
+    _instance._prefs = prefs;
+
     final double? width = prefs.getDouble('window_width');
     final double? height = prefs.getDouble('window_height');
     final double? x = prefs.getDouble('window_x');
@@ -26,9 +34,8 @@ class WindowPersistenceService with WindowListener {
 
     // Fetch version info from the single source of truth (pubspec.yaml)
     PackageInfo packageInfo = await PackageInfo.fromPlatform();
-    // String appName = packageInfo.appName; // Reads name from pubspec.yaml
-    String version = packageInfo.version; // Reads 1.2.0
-    String buildNumber = packageInfo.buildNumber; // Reads 4
+    String version = packageInfo.version;
+    String buildNumber = packageInfo.buildNumber;
 
     WindowOptions windowOptions = WindowOptions(
       size: Size(width ?? defaultSize.width, height ?? defaultSize.height),
@@ -37,7 +44,6 @@ class WindowPersistenceService with WindowListener {
       skipTaskbar: false,
       titleBarStyle: TitleBarStyle.normal,
       title: 'David\'s Bible App v$version ($buildNumber)',
-      // title: '$appName David\'s Bible App v$version ($buildNumber)',
     );
 
     windowManager.waitUntilReadyToShow(windowOptions, () async {
@@ -58,35 +64,48 @@ class WindowPersistenceService with WindowListener {
     windowManager.addListener(_instance);
   }
 
-  // --- WindowListener Callbacks ---
+  // --- Saving -------------------------------------------------------------
 
-  @override
-  void onWindowResize() async {
-    if (await windowManager.isMaximized()) return;
-    final size = await windowManager.getSize();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble('window_width', size.width);
-    await prefs.setDouble('window_height', size.height);
+  /// Resize/move fire many times per second while dragging, so wait until
+  /// the window has stopped changing before touching the disk.
+  void _scheduleSave() {
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 400), _saveGeometry);
   }
 
-  @override
-  void onWindowMove() async {
+  Future<void> _saveGeometry() async {
+    // Maximized/minimized windows report geometry that must not be saved
+    // (a minimized Windows window sits at about -32000, -32000).
     if (await windowManager.isMaximized()) return;
+    if (await windowManager.isMinimized()) return;
+
+    final prefs = _prefs ?? await SharedPreferences.getInstance();
+    final size = await windowManager.getSize();
     final position = await windowManager.getPosition();
-    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('window_width', size.width);
+    await prefs.setDouble('window_height', size.height);
     await prefs.setDouble('window_x', position.dx);
     await prefs.setDouble('window_y', position.dy);
   }
 
+  // --- WindowListener Callbacks ---
+
+  @override
+  void onWindowResize() => _scheduleSave();
+
+  @override
+  void onWindowMove() => _scheduleSave();
+
   @override
   void onWindowMaximize() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = _prefs ?? await SharedPreferences.getInstance();
     await prefs.setBool('window_is_maximized', true);
   }
 
   @override
   void onWindowUnmaximize() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = _prefs ?? await SharedPreferences.getInstance();
     await prefs.setBool('window_is_maximized', false);
+    _scheduleSave(); // capture the restored size and position
   }
 }

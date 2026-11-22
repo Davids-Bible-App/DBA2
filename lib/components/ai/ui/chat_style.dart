@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// All chat colours, fonts and sizes in one place. Edit [light] / [dark].
 @immutable

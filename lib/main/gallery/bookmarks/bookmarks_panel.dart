@@ -1,6 +1,6 @@
 import 'package:dba2/main/gallery/common.dart';
 import 'package:dba2/ui/widgets/overlay_lock.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'bookmark_models.dart';

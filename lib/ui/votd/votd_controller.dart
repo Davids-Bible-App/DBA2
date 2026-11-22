@@ -182,7 +182,7 @@ class VotdController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Opens the verse in the reader (scroll + glow via VerseGoto).
   void open() {
-    if (hasPick) _bible.goTo(bookId, chapter, verse: verse);
+    if (hasPick) _bible.goTo(bookId, chapter, verse: verse, log: true);
   }
 
   @override

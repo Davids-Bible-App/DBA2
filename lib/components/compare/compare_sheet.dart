@@ -1,5 +1,5 @@
 import 'package:dba2/components/compare/compare_colors.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:dba2/ui/translations/services/translation_catalog.dart';
 import 'package:dba2/ui/translations/services/translation_store.dart';

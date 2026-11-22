@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
 /// Every colour slot the editor + viewer use. Add a slot here and it
@@ -241,7 +241,8 @@ class MdTheme {
         ),
       ),
     );
-    final base = MarkdownStyleSheet.fromTheme(safe);
+    // final base = MarkdownStyleSheet.fromTheme(safe);
+    final base = mdStyleSheetFromTheme(safe);
     TextStyle h(double mult, {Color? color}) => TextStyle(
       fontFamily: fontFamily,
       fontSize: fs * mult,
@@ -293,4 +294,66 @@ class MdTheme {
       listBullet: body,
     );
   }
+}
+
+/// Same job as MarkdownStyleSheet.fromTheme, but accepts material_ui's ThemeData.
+/// Defaults approximate the package's own.
+MarkdownStyleSheet mdStyleSheetFromTheme(ThemeData theme) {
+  final t = theme.textTheme;
+  final body = t.bodyMedium ?? const TextStyle(fontSize: 14);
+  final bodySize = body.fontSize ?? 14;
+  final cardColor = theme.cardTheme.color ?? theme.cardColor;
+
+  return MarkdownStyleSheet(
+    a: const TextStyle(color: Colors.blue),
+    p: body,
+    code: body.copyWith(
+      backgroundColor: cardColor,
+      fontFamily: 'monospace',
+      fontSize: bodySize * 0.85,
+    ),
+    h1: t.headlineSmall,
+    h1Padding: EdgeInsets.zero,
+    h2: t.titleLarge,
+    h2Padding: EdgeInsets.zero,
+    h3: t.titleMedium,
+    h3Padding: EdgeInsets.zero,
+    h4: t.bodyLarge,
+    h4Padding: EdgeInsets.zero,
+    h5: t.bodyLarge,
+    h5Padding: EdgeInsets.zero,
+    h6: t.bodyLarge,
+    h6Padding: EdgeInsets.zero,
+    em: const TextStyle(fontStyle: FontStyle.italic),
+    strong: const TextStyle(fontWeight: FontWeight.bold),
+    del: const TextStyle(decoration: TextDecoration.lineThrough),
+    blockquote: body,
+    img: body,
+    checkbox: body.copyWith(color: theme.primaryColor),
+    blockSpacing: 8.0,
+    listIndent: 24.0,
+    listBullet: body,
+    listBulletPadding: const EdgeInsets.only(right: 4),
+    tableHead: const TextStyle(fontWeight: FontWeight.w600),
+    tableBody: body,
+    tableHeadAlign: TextAlign.center,
+    tablePadding: const EdgeInsets.only(bottom: 4),
+    tableBorder: TableBorder.all(color: theme.dividerColor),
+    tableColumnWidth: const FlexColumnWidth(),
+    tableCellsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+    tableCellsDecoration: const BoxDecoration(),
+    blockquotePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    blockquoteDecoration: BoxDecoration(
+      color: cardColor,
+      borderRadius: BorderRadius.circular(2),
+    ),
+    codeblockPadding: const EdgeInsets.all(8),
+    codeblockDecoration: BoxDecoration(
+      color: cardColor,
+      borderRadius: BorderRadius.circular(2),
+    ),
+    horizontalRuleDecoration: BoxDecoration(
+      border: Border(top: BorderSide(width: 5, color: theme.dividerColor)),
+    ),
+  );
 }

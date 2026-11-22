@@ -1,4 +1,34 @@
-## David's bible App DBA2.v.2.0.2 Android Only (Built in Google Flutter, Not a Ported Web Browser)
+## David's bible App DBA2.v.2.0.5 Android Only (Built in Google Flutter, Not a Ported Web Browser)
+
+### :BuildNo-0048
+
+##### ???:
+
+- ???.
+
+### :BuildNo-0047
+
+##### References:
+
+- Improvement: Now contain Navigation to prev/next Reference Lookups. And click to go back to that reference.
+
+##### History:
+
+- Improvement: Now only specific GoTo verse or direct navigation to a verse, logs to History, Not Paging.
+
+##### Documents Tab:
+
+- Fix: Color bleed over Docs dropdown when selected doc, scrolls under title.
+
+### :BuildNo-0046
+
+##### App:
+
+- Flutter and third-party dependancies updated.
+
+##### Bible-Chat:
+
+- Fixed: llama.cpp engine now included with Windows Store builds, via cmakelist, as download path to Store virtual-path prevented Model Load.
 
 ### :BuildNo-0045
 

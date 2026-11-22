@@ -6,7 +6,7 @@
 //   controller.verseGoto.flash(16, color: Colors.amber);
 //
 // Wiring (once): ChapterView wraps every verse with verseGoto.wrap(...).
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const double kGlowBleed = 14; // glow extends this far past the verse text
 const Duration kGlowDuration = Duration(milliseconds: 2400);
