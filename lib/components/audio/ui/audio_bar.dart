@@ -1,3 +1,4 @@
+import 'package:dba2/components/audio/services/app_visibility.dart';
 import 'package:dba2/core.dart' hide BoxDecoration, BoxShadow;
 import 'package:dba2/components/audio/controllers/sleep_timer_controller.dart';
 import 'package:dba2/components/audio/ui/add_audio_sheet.dart';
@@ -21,6 +22,8 @@ const _transportTop = 120.0; // prev / play / next (100px tall)
 const _seekTopFull = 228.0;
 const _seekTopCompact = 44.0; // just under the pills in compact mode
 const _fullHeight = 288.0;
+const _authorBoxRadius = 16.0; // corner radius of the box
+const _authorBoxMaxWidth = 280.0; // max width of the box
 
 const _morphDuration = Duration(milliseconds: 250);
 const _morphCurve = Curves.easeOutCubic;
@@ -38,14 +41,13 @@ class _AudioBarState extends State<AudioBar> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    _appForeground =
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    _appForeground = appIsVisible(WidgetsBinding.instance.lifecycleState);
     WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final foreground = state == AppLifecycleState.resumed;
+    final foreground = appIsVisible(state);
     if (_appForeground == foreground) return;
     setState(() => _appForeground = foreground);
   }
@@ -67,7 +69,7 @@ class _AudioBarState extends State<AudioBar> with WidgetsBindingObserver {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 4, 12),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         child: SizedBox(
           height: _fullHeight,
           child: Stack(
@@ -91,7 +93,7 @@ class _AudioBarState extends State<AudioBar> with WidgetsBindingObserver {
                 curve: _morphCurve,
                 top: compact ? _pillsTopCompact : _pillsTopFull,
                 left: 0,
-                right: 12,
+                right: 0, // was 12
                 child: _buildPills(c),
               ),
 
@@ -99,7 +101,7 @@ class _AudioBarState extends State<AudioBar> with WidgetsBindingObserver {
               Positioned(
                 top: _transportTop,
                 left: 0,
-                right: 12,
+                right: 0, // was 12 for prev play next
                 height: 100,
                 child: _Fade(
                   visible: !compact,
@@ -135,7 +137,7 @@ class _AudioBarState extends State<AudioBar> with WidgetsBindingObserver {
                 curve: _morphCurve,
                 top: compact ? _seekTopCompact : _seekTopFull,
                 left: 0,
-                right: 12,
+                right: 0, // was 12
                 child: _Fade(
                   visible: showSeek,
                   hiddenOffset: Offset.zero,
@@ -157,7 +159,6 @@ class _AudioBarState extends State<AudioBar> with WidgetsBindingObserver {
   // --- author select + 3-dot menu (+ sleep timer) ---
   Widget _buildTopRow(BuildContext context, AudioController c) {
     final fg = Theme.of(context).colorScheme.onSurface;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Row(
       children: [
@@ -172,38 +173,18 @@ class _AudioBarState extends State<AudioBar> with WidgetsBindingObserver {
           ),
         ),
         Expanded(
-          child: Center(
-            child: c.authors.isEmpty
-                ? Text(
+          child: c.authors.isEmpty
+              ? Center(
+                  child: Text(
                     'No Audio Bible  ✕',
                     style: TextStyle(color: fg.withValues(alpha: .7)),
-                  )
-                : DropdownButton<String>(
-                    value: c.author,
-                    underline: const SizedBox.shrink(),
-                    borderRadius: BorderRadius.circular(16),
-                    padding: const EdgeInsets.symmetric(horizontal: 40),
-                    items: [
-                      for (final a in c.authors)
-                        DropdownMenuItem(
-                          value: a,
-                          child: Center(
-                            child: Text(
-                              a,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: isDark
-                                    ? Colors.amberAccent
-                                    : const Color(0xFF632D04),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                    onChanged: c.setAuthor,
                   ),
-          ),
+                )
+              : _AuthorPicker(
+                  authors: c.authors,
+                  selected: c.author,
+                  onChanged: c.setAuthor,
+                ),
         ),
         PopupMenuButton<String>(
           onSelected: (v) {
@@ -243,25 +224,38 @@ class _AudioBarState extends State<AudioBar> with WidgetsBindingObserver {
   // --- Scroll / Sync / Loop ---
   Widget _buildPills(AudioController c) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        _Pill(
-          label: 'Scroll',
-          icon: Icons.mouse_outlined,
-          active: c.syncWithReader && c.autoScroll,
-          onTap: c.toggleAutoScroll,
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: _Pill(
+              label: 'Scroll',
+              icon: Icons.mouse_outlined,
+              active: c.syncWithReader && c.autoScroll,
+              onTap: c.toggleAutoScroll,
+            ),
+          ),
         ),
-        _Pill(
-          label: c.syncWithReader ? "Sync'd" : "DeSync'd",
-          icon: Icons.sync,
-          active: !c.syncWithReader,
-          onTap: c.toggleSync,
+        Expanded(
+          child: Center(
+            child: _Pill(
+              label: c.syncWithReader ? "Sync'd" : "DeSync'd",
+              icon: Icons.sync,
+              active: !c.syncWithReader,
+              onTap: c.toggleSync,
+            ),
+          ),
         ),
-        _Pill(
-          label: c.loopLabel,
-          icon: Icons.repeat,
-          active: c.loopLabel != 'Off',
-          onTap: c.cycleLoop,
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: _Pill(
+              label: c.loopLabel,
+              icon: Icons.repeat,
+              active: c.loopLabel != 'Off',
+              onTap: c.cycleLoop,
+            ),
+          ),
         ),
       ],
     );
@@ -705,21 +699,140 @@ class _Pill extends StatelessWidget {
                     ),
                   ],
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: color,
-                  fontWeight: FontWeight.bold,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: color,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(icon, size: 16, color: color),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------- author picker (closed box + opened menu) ----------
+class _AuthorPicker extends StatelessWidget {
+  const _AuthorPicker({
+    required this.authors,
+    required this.selected,
+    required this.onChanged,
+  });
+  final List<String> authors;
+  final String? selected;
+  final void Function(String?) onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    // ===== TWEAK: colors =====
+    final boxColor = context.colorScheme.secondary; // closed box background
+    final menuColor = context.colorScheme.secondary; // opened menu background
+    final textColor = isDark ? Colors.amberAccent : const Color(0xFF632D04);
+    final unselectedTextColor = textColor.withValues(alpha: .65);
+    final selectedBg = isDark
+        ? Colors.white.withValues(alpha: .10)
+        : Colors.black.withValues(alpha: .08); // selected row background
+    final hoverBg = isDark
+        ? Colors.white.withValues(alpha: .06)
+        : Colors.black.withValues(alpha: .05); // hover / focus / press
+    // ===== TWEAK: sizes (constants at the top of the file) =====
+    // _authorBoxRadius, _authorBoxMaxWidth
+
+    const itemHeight = 44.0;
+    final style = TextStyle(fontSize: 13, fontWeight: FontWeight.bold);
+
+    Widget label(String a, Color color) => Padding(
+      // same horizontal padding in the box and the menu = same text position
+      padding: const EdgeInsets.symmetric(horizontal: 28),
+      child: Text(
+        a,
+        style: style.copyWith(color: color),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+      ),
+    );
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _authorBoxMaxWidth),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final w = constraints.maxWidth; // the closed box's width
+            return Theme(
+              data: Theme.of(context).copyWith(
+                hoverColor: hoverBg,
+                focusColor: hoverBg,
+                highlightColor: hoverBg,
+                splashColor: hoverBg,
+              ),
+              child: Material(
+                color: boxColor,
+                borderRadius: BorderRadius.circular(_authorBoxRadius),
+                clipBehavior:
+                    Clip.antiAlias, // clips the hover/press ink to the corners
+                child: PopupMenuButton<String>(
+                  tooltip: '',
+                  padding: EdgeInsets.zero,
+                  position: PopupMenuPosition.under,
+                  constraints: BoxConstraints.tightFor(width: w),
+                  color: menuColor,
+                  elevation: 8,
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(_authorBoxRadius),
+                  ),
+                  onSelected: onChanged,
+                  itemBuilder: (_) => [
+                    for (final a in authors)
+                      PopupMenuItem<String>(
+                        value: a,
+                        height: itemHeight,
+                        padding: EdgeInsets.zero,
+                        child: Container(
+                          height: itemHeight,
+                          alignment: Alignment.center,
+                          color: a == selected ? selectedBg : null,
+                          child: label(
+                            a,
+                            a == selected ? textColor : unselectedTextColor,
+                          ),
+                        ),
+                      ),
+                  ],
+                  // the child no longer needs its own Material
+                  child: SizedBox(
+                    width: w,
+                    height: 40,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Center(child: label(selected ?? '', textColor)),
+                        const Positioned(
+                          right: 8,
+                          child: Icon(Icons.arrow_drop_down),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(width: 6),
-              Icon(icon, size: 16, color: color),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

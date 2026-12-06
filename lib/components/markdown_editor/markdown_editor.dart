@@ -212,7 +212,11 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage>
     WidgetsBinding.instance.removeObserver(this);
     _editorScrollController.dispose();
     _previewScrollController.dispose();
-    _c.saveNow();
+    final c = _c;
+    final owns = _owns;
+    c.saveNow().whenComplete(() {
+      if (!owns) c.cleanUnusedImages();
+    });
     if (_c.requestClose == _closeSelf) _c.requestClose = null;
     if (_bible?.beforeGoTo == _onGoto) _bible!.beforeGoTo = null;
     _c.documentReplaced.removeListener(_resetScroll);
@@ -272,7 +276,7 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage>
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Clear editor?'),
+        title: const Text('Clear scratch pad?'),
         content: const Text('You can still bring it back with Undo.'),
         actions: [
           TextButton(
@@ -327,11 +331,12 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage>
       theme: th,
       scrollController: _editorScrollController,
     );
-    final preview = ValueListenableBuilder<String>(
-      valueListenable: _c.previewText,
-      builder: (_, text, _) => MdViewer(
-        data: text,
+    final preview = ListenableBuilder(
+      listenable: Listenable.merge([_c.previewText, _c.docPath]),
+      builder: (_, _) => MdViewer(
+        data: _c.previewText.value,
         theme: th,
+        baseDir: _c.docBaseDir,
         scrollController: _previewScrollController,
       ),
     );
@@ -415,13 +420,13 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage>
                 }
               },
               itemBuilder: (_) => [
-                // const PopupMenuItem(
-                //   value: 'theme',
-                //   child: ListTile(
-                //     leading: Icon(Icons.palette_outlined),
-                //     title: Text('Customize theme'),
-                //   ),
-                // ),
+                const PopupMenuItem(
+                  value: 'theme',
+                  child: ListTile(
+                    leading: Icon(Icons.palette_outlined),
+                    title: Text('Customize theme'),
+                  ),
+                ),
                 const PopupMenuItem(
                   value: 'verseopts',
                   child: ListTile(
@@ -450,13 +455,14 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage>
                     title: Text('Quick export to Downloads'),
                   ),
                 ),
-                const PopupMenuItem(
-                  value: 'clear',
-                  child: ListTile(
-                    leading: Icon(Icons.delete_sweep_outlined),
-                    title: Text('Clear editor'),
+                if (_c.docPath.value == null)
+                  const PopupMenuItem(
+                    value: 'clear',
+                    child: ListTile(
+                      leading: Icon(Icons.delete_sweep_outlined),
+                      title: Text('Clear scratch pad'),
+                    ),
                   ),
-                ),
                 if (_c.docPath.value != null)
                   const PopupMenuItem(
                     value: 'close',
@@ -529,6 +535,8 @@ class _EditorPane extends StatelessWidget {
             control: true,
             shift: true,
           ): c.redo,
+          const SingleActivator(LogicalKeyboardKey.keyV, control: true):
+              c.pasteSmart,
         },
         child: TextField(
           controller: c.text,

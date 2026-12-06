@@ -2,7 +2,7 @@
 
 ### What it does
 
-Design shareable scripture graphics directly inside the app. Choose a background, add text layers, style your verse, and export the finished image in PNG, WebP, or JPEG.
+Design shareable scripture graphics directly inside the app. Choose a background, add text layers, style your verse, and export the finished image in PNG, or JPEG.
 
 ### Main controls
 
@@ -35,6 +35,5 @@ Design shareable scripture graphics directly inside the app. Choose a background
 
 ### Notes
 
-- Meme Maker auto-saves your work locally as you edit.
 - Uploaded images are cached in the app folder and can be reused later.
 - If a template uses an image, that image cannot be deleted until the template is removed.

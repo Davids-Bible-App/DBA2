@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:dba2/components/markdown_editor/markdown_editor.dart';
+import 'package:dba2/components/markdown_editor/md_thumbs.dart';
 import 'package:dba2/ui/widgets/toast.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:url_launcher/url_launcher.dart';
+import 'package:path/path.dart' as pth;
 
 import 'md_controller.dart';
 
@@ -96,6 +98,15 @@ class MdToolbar extends StatelessWidget {
                 sep(),
                 btn(Icons.link, 'Link (Ctrl+K)', c.insertLink),
                 btn(Icons.image_outlined, 'Image', c.insertImageTemplate),
+                btn(
+                  Icons.add_photo_alternate_outlined,
+                  'Image from file',
+                  c.insertImageFromFile,
+                ),
+                btn(Icons.content_paste, 'Paste image (clipboard)', () async {
+                  final ok = await c.pasteImageFromClipboard();
+                  if (!ok) showToast('No image on the clipboard');
+                }),
                 btn(Icons.table_chart_outlined, 'Table', c.insertTable),
                 btn(Icons.data_object, 'Code block', c.insertCodeBlock),
                 btn(Icons.horizontal_rule, 'Horizontal rule', c.insertRule),
@@ -229,11 +240,13 @@ class MdViewer extends StatefulWidget {
     required this.data,
     required this.theme,
     this.scrollController, // 1. Added optional scrollController parameter
+    this.baseDir,
   });
 
   final String data;
   final MdTheme theme;
   final ScrollController? scrollController;
+  final String? baseDir;
 
   @override
   State<MdViewer> createState() => _MdViewerState();
@@ -273,12 +286,22 @@ class _MdViewerState extends State<MdViewer> {
     }
   }
 
+  Future<void> _openLink(String? href) async {
+    if (href == null) return;
+    if (href.startsWith('#')) {
+      _jumpTo(href.substring(1));
+      return;
+    }
+    final uri = Uri.tryParse(href);
+    if (uri != null) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final th = widget.theme;
     final sheet = th.toStyleSheet();
-    final maxImgW = (MediaQuery.sizeOf(context).width - th.contentPadding * 2)
-        .clamp(80.0, 700.0);
 
     // GitHub-style de-duplication: "intro", "intro-1", "intro-2" ...
     final seen = <String, int>{};
@@ -290,11 +313,40 @@ class _MdViewerState extends State<MdViewer> {
       return _keyFor(slug);
     });
 
+    Widget body(String data) => MarkdownBody(
+      data: data,
+      selectable: false,
+      softLineBreak: true,
+      styleSheet: sheet,
+      extensionSet: md.ExtensionSet.gitHubFlavored,
+      builders: {
+        for (final t in const ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']) t: headers,
+      },
+      bulletBuilder: (p) {
+        if (p.style == BulletStyle.orderedList) {
+          return Text(
+            '${p.index + 1}.',
+            textAlign: TextAlign.right,
+            style: sheet.listBullet,
+          );
+        }
+        const glyphs = ['•', '◦', '▪'];
+        return Text(
+          glyphs[p.nestLevel % glyphs.length],
+          textAlign: TextAlign.center,
+          style: sheet.listBullet,
+        );
+      },
+      onTapLink: (text, href, title) => _openLink(href),
+      imageBuilder: (uri, title, alt) =>
+          _MdImage(uri: uri, baseDir: widget.baseDir, theme: th),
+    );
+
     return Container(
       color: th.c(MdColor.background),
       child: SelectionArea(
         child: SingleChildScrollView(
-          controller: _activeScroll, // 3. Uses the passed-in or active scroll controller
+          controller: _activeScroll,
           padding: EdgeInsets.all(th.contentPadding),
           child: Align(
             alignment: Alignment.topCenter,
@@ -302,78 +354,20 @@ class _MdViewerState extends State<MdViewer> {
               constraints: const BoxConstraints(maxWidth: 900),
               child: SizedBox(
                 width: double.infinity,
-                child: MarkdownBody(
-                  data: widget.data,
-                  selectable: false,
-                  softLineBreak: true,
-                  styleSheet: sheet,
-                  extensionSet: md.ExtensionSet.gitHubFlavored,
-                  builders: {
-                    for (final t in const ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'])
-                      t: headers,
-                  },
-                  bulletBuilder: (p) {
-                    if (p.style == BulletStyle.orderedList) {
-                      return Text(
-                        '${p.index + 1}.',
-                        textAlign: TextAlign.right,
-                        style: sheet.listBullet,
-                      );
-                    }
-                    const glyphs = ['•', '◦', '▪'];
-                    return Text(
-                      glyphs[p.nestLevel % glyphs.length],
-                      textAlign: TextAlign.center,
-                      style: sheet.listBullet,
-                    );
-                  },
-                  onTapLink: (text, href, title) async {
-                    if (href == null) return;
-                    if (href.startsWith('#')) {
-                      _jumpTo(href.substring(1));
-                      return;
-                    }
-                    final uri = Uri.tryParse(href);
-                    if (uri != null) {
-                      await launchUrl(
-                        uri,
-                        mode: LaunchMode.externalApplication,
-                      );
-                    }
-                  },
-                  imageBuilder: (uri, title, alt) {
-                    Widget broken(BuildContext c, Object e, StackTrace? s) =>
-                        Icon(
-                          Icons.broken_image_outlined,
-                          color: th.c(MdColor.mutedText),
-                        );
-                    Widget img;
-                    if (uri.scheme == 'http' || uri.scheme == 'https') {
-                      img = Image.network(
-                        uri.toString(),
-                        fit: BoxFit.scaleDown,
-                        errorBuilder: broken,
-                      );
-                    } else if (uri.scheme == 'file' || uri.scheme.isEmpty) {
-                      final path = uri.scheme == 'file'
-                          ? uri.toFilePath()
-                          : uri.toString();
-                      img = Image.file(
-                        File(path),
-                        fit: BoxFit.scaleDown,
-                        errorBuilder: broken,
-                      );
-                    } else {
-                      img = broken(context, '', null);
-                    }
-                    return ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: maxImgW,
-                        maxHeight: 500,
-                      ),
-                      child: img,
-                    );
-                  },
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final seg in splitMdTables(widget.data))
+                      seg.table
+                          ? _MdTable(
+                              markdown: seg.text,
+                              theme: th,
+                              sheet: sheet,
+                              onLink: _openLink,
+                              baseDir: widget.baseDir,
+                            )
+                          : body(seg.text),
+                  ],
                 ),
               ),
             ),
@@ -553,6 +547,489 @@ Future<void> showMdEmojiPicker(
           child: const Text('Close'),
         ),
       ],
+    ),
+  );
+}
+
+/// Inline markdown nodes -> spans (bold, italic, strike, code, links).
+/// Link taps need [onLink] and a [recognizers] list the caller disposes.
+List<InlineSpan> mdInlineSpans(
+  List<md.Node> nodes,
+  MdTheme theme,
+  TextStyle base, {
+  void Function(String href)? onLink,
+  List<TapGestureRecognizer>? recognizers,
+  Widget Function(Uri uri)? imageBuilder,
+}) {
+  final out = <InlineSpan>[];
+  for (final n in nodes) {
+    if (n is md.Text) {
+      out.add(TextSpan(text: n.text));
+    } else if (n is md.Element) {
+      if (n.tag == 'br') {
+        out.add(const TextSpan(text: '\n'));
+        continue;
+      }
+      if (n.tag == 'img' && imageBuilder != null) {
+        final uri = Uri.tryParse(n.attributes['src'] ?? '');
+        if (uri != null) {
+          out.add(
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: imageBuilder(uri),
+            ),
+          );
+          continue;
+        }
+      }
+      TapGestureRecognizer? rec;
+      final href = n.attributes['href'];
+      if (n.tag == 'a' &&
+          href != null &&
+          onLink != null &&
+          recognizers != null) {
+        rec = TapGestureRecognizer()..onTap = () => onLink(href);
+        recognizers.add(rec);
+      }
+      out.add(
+        TextSpan(
+          recognizer: rec,
+          style: switch (n.tag) {
+            'strong' => const TextStyle(fontWeight: FontWeight.w800),
+            'em' => const TextStyle(fontStyle: FontStyle.italic),
+            'del' => const TextStyle(decoration: TextDecoration.lineThrough),
+            'code' =>
+              theme
+                  .codeStyle((base.fontSize ?? 16) * 0.9)
+                  .copyWith(backgroundColor: theme.c(MdColor.codeBackground)),
+            'a' => TextStyle(
+              color: theme.c(MdColor.link),
+              decoration: TextDecoration.underline,
+            ),
+            _ => null,
+          },
+          children: mdInlineSpans(
+            n.children ?? const <md.Node>[],
+            theme,
+            base,
+            onLink: onLink,
+            recognizers: recognizers,
+            imageBuilder: imageBuilder,
+          ),
+        ),
+      );
+    }
+  }
+  return out;
+}
+
+/// Horizontal scroll with a scrollbar (touch drag on phones, bar on desktop).
+class _MdHScroll extends StatefulWidget {
+  const _MdHScroll({required this.child});
+  final Widget child;
+  @override
+  State<_MdHScroll> createState() => _MdHScrollState();
+}
+
+class _MdHScrollState extends State<_MdHScroll> {
+  final _c = ScrollController();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Scrollbar(
+      controller: _c,
+      child: SingleChildScrollView(
+        controller: _c,
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.only(bottom: 10), // room for the bar
+        child: widget.child,
+      ),
+    ),
+  );
+}
+
+/// Cuts markdown into plain chunks and table chunks (ignoring code fences).
+List<({bool table, String text})> splitMdTables(String data) {
+  // "| --- | :-: |", "--- | ---", "|---|"
+  final sep = RegExp(r'^\s{0,3}\|?(\s*:?-+:?\s*\|)+(\s*:?-+:?\s*)?$');
+  final lines = data
+      .replaceAll('\r\n', '\n')
+      .replaceAll('\r', '\n')
+      .split('\n');
+  final out = <({bool table, String text})>[];
+  final buf = <String>[];
+
+  void flush(bool table) {
+    if (buf.isEmpty) return;
+    out.add((table: table, text: buf.join('\n')));
+    buf.clear();
+  }
+
+  var inCode = false;
+  var i = 0;
+  while (i < lines.length) {
+    final l = lines[i];
+    final t = l.trimLeft();
+    if (t.startsWith('```') || t.startsWith('~~~')) {
+      inCode = !inCode;
+      buf.add(l);
+      i++;
+      continue;
+    }
+    if (!inCode &&
+        l.contains('|') &&
+        i + 1 < lines.length &&
+        sep.hasMatch(lines[i + 1].trim())) {
+      flush(false);
+      buf
+        ..add(l)
+        ..add(lines[i + 1]);
+      i += 2;
+      while (i < lines.length &&
+          lines[i].trim().isNotEmpty &&
+          lines[i].contains('|')) {
+        buf.add(lines[i]);
+        i++;
+      }
+      flush(true);
+      continue;
+    }
+    buf.add(l);
+    i++;
+  }
+  flush(false);
+  return out;
+}
+
+/// A table drawn by us: striped rows (optional) + horizontal scrolling.
+class _MdTable extends StatefulWidget {
+  const _MdTable({
+    required this.markdown,
+    required this.theme,
+    required this.sheet,
+    required this.onLink,
+    required this.baseDir,
+  });
+  final String markdown;
+  final MdTheme theme;
+  final MarkdownStyleSheet sheet;
+  final void Function(String? href) onLink;
+  final String? baseDir;
+
+  @override
+  State<_MdTable> createState() => _MdTableState();
+}
+
+class _MdTableState extends State<_MdTable> {
+  static const _maxCellWidth = 260.0; // wider text wraps inside the cell
+  final _recs = <TapGestureRecognizer>[];
+
+  void _disposeRecs() {
+    for (final r in _recs) {
+      r.dispose();
+    }
+    _recs.clear();
+  }
+
+  @override
+  void dispose() {
+    _disposeRecs();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _disposeRecs();
+    final theme = widget.theme;
+    final sheet = widget.sheet;
+
+    final doc = md.Document(extensionSet: md.ExtensionSet.gitHubFlavored);
+    final nodes = doc.parseLines(widget.markdown.split('\n'));
+    final table = nodes
+        .whereType<md.Element>()
+        .where((e) => e.tag == 'table')
+        .firstOrNull;
+    if (table == null) return Text(widget.markdown, style: sheet.p);
+
+    // Collect <tr> rows from <thead>/<tbody>.
+    final rows = <md.Element>[];
+    for (final part
+        in table.children?.whereType<md.Element>() ?? const <md.Element>[]) {
+      if (part.tag == 'tr') {
+        rows.add(part);
+      } else {
+        rows.addAll(
+          part.children?.whereType<md.Element>().where((e) => e.tag == 'tr') ??
+              const <md.Element>[],
+        );
+      }
+    }
+    if (rows.isEmpty) return const SizedBox.shrink();
+
+    final cols = rows
+        .map((r) => r.children?.whereType<md.Element>().length ?? 0)
+        .reduce((a, b) => a > b ? a : b);
+
+    final headStyle = sheet.tableHead ?? const TextStyle();
+    final bodyStyle = sheet.tableBody ?? const TextStyle();
+
+    var bodyIndex = 0;
+    final tableRows = <TableRow>[];
+    for (final tr in rows) {
+      final cells =
+          tr.children?.whereType<md.Element>().toList() ?? const <md.Element>[];
+      final isHead = cells.isNotEmpty && cells.first.tag == 'th';
+
+      Color? bg;
+      if (isHead) {
+        bg = theme.c(MdColor.surface);
+      } else {
+        if (theme.zebraTables) {
+          bg = theme.c(
+            bodyIndex.isEven ? MdColor.tableRowA : MdColor.tableRowB,
+          );
+        }
+        bodyIndex++;
+      }
+
+      tableRows.add(
+        TableRow(
+          decoration: bg == null ? null : BoxDecoration(color: bg),
+          children: [
+            for (final cell in cells)
+              _cell(cell, isHead ? headStyle : bodyStyle),
+            for (var i = cells.length; i < cols; i++) const SizedBox.shrink(),
+          ],
+        ),
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: theme.paragraphSpacing),
+      child: _MdHScroll(
+        child: Table(
+          defaultColumnWidth: const IntrinsicColumnWidth(),
+          border: TableBorder.all(color: theme.c(MdColor.border)),
+          children: tableRows,
+        ),
+      ),
+    );
+  }
+
+  Widget _cell(md.Element cell, TextStyle style) {
+    final css = cell.attributes['style'] ?? '';
+    final align = css.contains('center')
+        ? TextAlign.center
+        : css.contains('right')
+        ? TextAlign.right
+        : TextAlign.left;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: _maxCellWidth),
+      child: Padding(
+        padding: widget.sheet.tableCellsPadding ?? const EdgeInsets.all(8),
+        child: Text.rich(
+          TextSpan(
+            style: style,
+            children: mdInlineSpans(
+              cell.children ?? const <md.Node>[],
+              widget.theme,
+              style,
+              onLink: widget.onLink,
+              recognizers: _recs,
+              imageBuilder: (uri) => _MdImage(
+                uri: uri,
+                baseDir: widget.baseDir,
+                theme: widget.theme,
+                compact: true,
+              ),
+            ),
+          ),
+          textAlign: align,
+        ),
+      ),
+    );
+  }
+}
+
+/// Image that shrinks to the available width and opens a zoom/pan view
+/// when tapped. It shows a small thumbnail (made once, kept in the cache
+/// folder); the zoom view loads the original.
+class _MdImage extends StatefulWidget {
+  const _MdImage({
+    required this.uri,
+    required this.baseDir,
+    required this.theme,
+    this.compact = false,
+  });
+  final Uri uri;
+  final String? baseDir;
+  final MdTheme theme;
+  final bool compact;
+
+  @override
+  State<_MdImage> createState() => _MdImageState();
+}
+
+class _MdImageState extends State<_MdImage> {
+  // Only used when there is no thumbnail (web images, GIFs, failures).
+  static const _tableThumb = 160.0;
+  static const _bodyThumb = 700.0;
+
+  String? _path; // local file path, or null for web / unresolvable
+  File? _thumb; // generated thumbnail, once ready
+  bool _resolved = false; // false = still working on the thumbnail
+  int _job = 0; // ignores answers that arrive after a change
+
+  bool get _isWeb =>
+      widget.uri.scheme == 'http' || widget.uri.scheme == 'https';
+
+  @override
+  void initState() {
+    super.initState();
+    _prepare();
+  }
+
+  @override
+  void didUpdateWidget(_MdImage old) {
+    super.didUpdateWidget(old);
+    if (old.uri != widget.uri ||
+        old.baseDir != widget.baseDir ||
+        old.compact != widget.compact) {
+      _prepare();
+    }
+  }
+
+  String? _localPath() {
+    final uri = widget.uri;
+    if (uri.scheme == 'file') return uri.toFilePath();
+    if (uri.scheme.isEmpty) {
+      String rel;
+      try {
+        rel = Uri.decodeComponent(uri.path);
+      } catch (_) {
+        rel = uri.path;
+      }
+      return pth.isAbsolute(rel)
+          ? rel
+          : (widget.baseDir == null ? null : pth.join(widget.baseDir!, rel));
+    }
+    return null;
+  }
+
+  void _prepare() {
+    final job = ++_job;
+    final path = _isWeb ? null : _localPath();
+    _path = path;
+    _thumb = null;
+    _resolved = true;
+    if (path == null) return;
+
+    final width = widget.compact ? MdThumbs.small : MdThumbs.large;
+    final hit = MdThumbs.instance.peek(path, width);
+    if (hit != null) {
+      _thumb = hit.file; // known already: no placeholder flicker
+      return;
+    }
+    _resolved = false;
+    MdThumbs.instance.get(path, width).then((f) {
+      if (!mounted || job != _job) return;
+      setState(() {
+        _thumb = f;
+        _resolved = true;
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final compact = widget.compact;
+    final muted = widget.theme.c(MdColor.mutedText);
+    final broken = Icon(Icons.broken_image_outlined, color: muted);
+
+    final path = _path;
+    final ImageProvider? full = _isWeb
+        ? NetworkImage(widget.uri.toString())
+        : (path == null ? null : FileImage(File(path)));
+    if (full == null) return broken;
+
+    // Thumbnail still being made: a cheap placeholder, no big file loaded.
+    if (path != null && !_resolved) {
+      return SizedBox(
+        width: compact ? 160 : null,
+        height: compact ? 100 : 160,
+        child: Center(child: Icon(Icons.image_outlined, color: muted)),
+      );
+    }
+
+    final ImageProvider shown;
+    if (_thumb != null) {
+      shown = FileImage(_thumb!);
+    } else {
+      // No thumbnail: decode the original at a reduced size instead.
+      final dpr = MediaQuery.devicePixelRatioOf(context);
+      final w = ((compact ? _tableThumb : _bodyThumb) * dpr).round();
+      shown = ResizeImage.resizeIfNeeded(w, null, full);
+    }
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: compact ? 160 : double.infinity,
+        maxHeight: compact ? 160 : 600,
+      ),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.zoomIn,
+        child: GestureDetector(
+          onTap: () => showMdImageZoom(context, full),
+          child: Image(
+            image: shown,
+            fit: BoxFit.scaleDown,
+            errorBuilder: (_, _, _) => broken,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-screen pinch / pan / mouse-wheel zoom.
+void showMdImageZoom(BuildContext context, ImageProvider provider) {
+  // Safety cap: a huge photo is decoded at most 4096 px wide.
+  final capped = ResizeImage.resizeIfNeeded(4096, null, provider);
+  showDialog<void>(
+    context: context,
+    barrierColor: Colors.black87,
+    builder: (ctx) => Dialog.fullscreen(
+      backgroundColor: Colors.black,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: InteractiveViewer(
+              minScale: 0.5,
+              maxScale: 8,
+              child: Center(
+                child: Image(image: capped, fit: BoxFit.contain),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 8,
+            right: 8,
+            child: SafeArea(
+              child: IconButton(
+                icon: const Icon(Icons.close, color: Colors.white),
+                onPressed: () => Navigator.pop(ctx),
+              ),
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }

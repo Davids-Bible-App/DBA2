@@ -5,6 +5,8 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   filegate
   just_audio_windows_plus
+  media_kit_libs_windows_audio
+  pasteboard
   screen_retriever_windows
   url_launcher_windows
   window_manager

@@ -2,14 +2,14 @@
 // touch `audio.player` directly. It uses audio.play() / audio.pause() instead.
 import 'dart:async';
 
+import 'package:dba2/components/audio/services/app_visibility.dart';
 import 'package:flutter/widgets.dart';
 
 import 'audio_controller.dart';
 
 class SleepTimerController extends ChangeNotifier with WidgetsBindingObserver {
   SleepTimerController(this.audio) {
-    _appResumed =
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    _appResumed = appIsVisible(WidgetsBinding.instance.lifecycleState);
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -40,7 +40,8 @@ class SleepTimerController extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _appResumed = state == AppLifecycleState.resumed;
+    _appResumed = appIsVisible(state);
+    // debugPrint('LIFECYCLE: $state');
     _updateDisplayTicker();
   }
 

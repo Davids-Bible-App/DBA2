@@ -1,10 +1,55 @@
-## David's bible App DBA2.v.2.0.5 Android Only (Built in Google Flutter, Not a Ported Web Browser)
+## David's bible App DBA2.v.2.0.6 Android Only (Built in Google Flutter, Not a Ported Web Browser)
 
-### :BuildNo-0048
+### :BuildNo-0051
 
 ##### ???:
 
-- ???.
+- ???
+
+### :BuildNo-0050
+
+##### Audio Bible:
+
+- Added: Warszawska Biblia for downloading.
+
+##### Databases:
+
+- Added: Biblia Warszawska Classic 3.1 for downloading.
+
+##### Documents:
+
+- Maps of Times Past added for download.
+
+##### MD Editor:
+
+- Documents, removed updated time on every access, & now show: added, opened, or edited time
+- MD Viewer now uses thumbnails and caching for large images.
+- Remove unused images menu item now shows [0] how many images are orphaned. Only really needed when pasting and removing lots of images during Markdown file creation.
+
+##### AudioBarPanel:
+
+- Different dropdown.
+- Adjusted fore a more symmetrical layout.
+
+### :BuildNo-0049
+
+##### MD Editor:
+
+- Pre-Built Documents are now downloadable, when online.
+- Pasting Images from the Clipboard is now possible, for Android use Toolbar Pasteboard icon button.
+- Uploading an image is possible via toolbar button.
+- Images can be added to tables, tap to zoom and pan.
+- images with docs, now export and import to/from zip.
+
+### :BuildNo-0048
+
+##### MD Editor:
+
+- Table Columns now size to max-content, allowing per-column shrinking.
+- Tables now scroll horizontally, instead of getting squished on small screens.
+- Tables now have Alternating Row-Colors if desired.
+- Document Themes now have 5 savable presets plus base color, Light/Dark save independently.
+- URL's within tables, are now clickable.
 
 ### :BuildNo-0047
 

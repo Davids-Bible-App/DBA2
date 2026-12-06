@@ -34,6 +34,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dba2/components/audio/services/app_visibility.dart';
 import 'package:filegate/filegate.dart';
 
 import '../services/audio_catalog.dart';
@@ -146,6 +147,7 @@ class AudioController extends ChangeNotifier with WidgetsBindingObserver {
       p.durationStream.listen((_) {
         // New duration: only the speed changes. Never jump the page here.
         if (!_updateSpeed()) _pxPerSec = 0;
+        notifyListeners(); // lets the seek bar re-read duration
       }),
     );
 
@@ -366,7 +368,9 @@ class AudioController extends ChangeNotifier with WidgetsBindingObserver {
       installedBooks = [];
     }
     notifyListeners();
-    if (changed) await _loadBook(chapter: chapter, moveReader: false);
+    if (changed || !hasAudio) {
+      await _loadBook(chapter: chapter, moveReader: false);
+    }
   }
 
   Future<void> setAuthor(String? a) async {
@@ -535,7 +539,8 @@ class AudioController extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final resumed = state == AppLifecycleState.resumed;
+    final resumed = appIsVisible(state);
+    // debugPrint('LIFECYCLE: $state');
     if (_appResumed == resumed) return;
     _appResumed = resumed;
     if (!resumed) {

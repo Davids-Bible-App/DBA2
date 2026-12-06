@@ -152,14 +152,13 @@ class _AboutHeader extends StatelessWidget {
             child: Image.asset(
               isDark ? 'assets/icon/icon-wt.webp' : 'assets/icon/icon-bt.webp',
             ),
-            // child: Icon(
-            //   Icons.menu_book_rounded,
-            //   size: 44,
-            //   color: cs.onPrimaryContainer,
-            // ),
           ),
           Text('Book by Bonnie Beach US', textAlign: TextAlign.center),
           Text(name, style: tt.headlineSmall, textAlign: TextAlign.center),
+          Text(
+            'David\'s Bible App - History: I started building DBA in 2023 after struggling to find a Bible app that worked well offline on both my Windows desktop and Android phone without requiring a cloud account or constant internet connection. My son David suggested making my own, So this was made and named for David, and all glory to Jesus Christ Our Saviour, for the inspiration and ideas, for His grace to overcome the hurdles and struggles, and for faith to see it through.',
+            textAlign: TextAlign.center,
+          ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             decoration: BoxDecoration(

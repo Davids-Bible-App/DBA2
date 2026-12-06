@@ -8,7 +8,7 @@
 
 /// Where the downloadable `.dba` files live (must end with '/').
 const String kTranslationBaseUrl =
-    'https://raw.githubusercontent.com/Davids-Bible-App/DavidsBibleApp.github/main/Translations/';
+    'https://raw.githubusercontent.com/Davids-Bible-App/DBA2/main/databases/';
 
 /// Offered on the "no Bible installed" placeholder.
 const String kDefaultTranslationId = 'eng_kjv';
@@ -59,6 +59,7 @@ const List<Translation> kTranslations = [
   Translation('eng_webp', 'WEB', 'World English Bible', 'English'),
   Translation('eng_ylt', 'YLT', "Young's Literal Translation", 'English'),
   // Other languages
+  Translation('pol_bwcl', 'BWCL', 'Warszawska Bible', 'Polski'),
   Translation('pol_ubg', 'UBG', 'Updated Gdansk Bible', 'Polski'),
   Translation('pol_bib', 'BIB', 'Polish OPLNT', 'Polski'),
   Translation('kor_old', 'KOR', 'Korean Bible 1910', 'Korean'),

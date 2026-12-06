@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 2.0.5+048
+version: 2.0.6+051
 
 environment:
   sdk: ^3.13.4
@@ -47,6 +47,8 @@ dependencies:
   just_audio: ^0.10.6
   just_audio_background: ^0.0.1-beta.17
   just_audio_windows_plus: ^0.5.4
+  just_audio_media_kit: ^2.1.0
+  media_kit_libs_windows_audio: ^1.0.9
   url_launcher: ^6.3.3
   wakelock_plus: ^1.8.1
   markdown: ^7.3.1
@@ -57,6 +59,7 @@ dependencies:
   flutter_colorpicker: ^1.1.0
   image: ^4.12.0
   material_ui: ^1.11.1
+  pasteboard: ^0.6.2
 
 msix_config:
   display_name: "David's Bible App v2"
@@ -82,6 +85,7 @@ flutter_launcher_icons:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  msix: ^3.18.0
   flutter_launcher_icons: ^0.14.4
 
   # The "flutter_lints" package below contains a set of recommended lints to
@@ -90,7 +94,6 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
-  msix: ^3.18.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -111,9 +114,7 @@ flutter:
     - assets/llm_catalog.json
     - assets/docs/
     - assets/docs/help/
-    - assets/docs/help/images/
     - assets/docs/info/
-    - assets/docs/info/images/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

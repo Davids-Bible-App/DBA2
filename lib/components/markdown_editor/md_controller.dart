@@ -3,11 +3,15 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dba2/components/markdown_editor/verse_markdown.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:archive/archive.dart';
+import 'package:pasteboard/pasteboard.dart';
+import 'package:path/path.dart' as pth;
 
 import 'md_theme.dart';
 
@@ -147,6 +151,8 @@ class MdSmartListFormatter extends TextInputFormatter {
 }
 
 // ============================================================ controller ===
+typedef _Bundle = ({String markdown, Map<String, File> files});
+
 class MarkdownEditorController extends ChangeNotifier {
   MarkdownEditorController({
     MdStorage? storage,
@@ -185,6 +191,7 @@ class MarkdownEditorController extends ChangeNotifier {
     final cur = theme.value;
     final other = cur.dark ? _lightTheme : _darkTheme;
     updateTheme(other ?? cur.switchedBrightness());
+    activePreset.value = _slots[theme.value.dark] ?? 0;
   } // each mode remembers its own tweaks
 
   final MdStorage storage;
@@ -259,6 +266,7 @@ class MarkdownEditorController extends ChangeNotifier {
   final List<_Snap> _history = [];
   int _index = -1;
   String _lastText = '';
+  String? _diskText; // what the open document's file currently contains
   Timer? _snapTimer, _saveTimer, _previewTimer;
   Timer? _historyTimer;
   bool _historyDirty = false;
@@ -315,6 +323,10 @@ class MarkdownEditorController extends ChangeNotifier {
   Future<void> init() => _initFuture ??= _init();
 
   Future<void> _init() async {
+    _scratchBase = pth.join(
+      (await getApplicationSupportDirectory()).path,
+      'md_scratch',
+    );
     final saved = await storage.read('$storageKey.text');
     final hist = await storage.read('$storageKey.history');
     final idx = await storage.read('$storageKey.index');
@@ -329,6 +341,7 @@ class MarkdownEditorController extends ChangeNotifier {
     _darkTheme = _decodeTheme(await storage.read('$storageKey.theme.dark'));
     final active = _decodeTheme(th);
     if (active != null) {
+      await _loadPresets();
       theme.value = active;
       _remember(active); // also covers users who saved before this change
     }
@@ -422,10 +435,16 @@ class MarkdownEditorController extends ChangeNotifier {
 
     final path = docPath.value;
     if (path != null) {
-      // A real document: write straight to its .md file (no undo-history blob).
+      // Nothing changed since it was loaded or last written: don't touch
+      // the file, so its "edited" date stays honest.
+      if (t == _diskText) {
+        if (!_disposed) saveState.value = MdSaveState.saved;
+        return;
+      }
       if (!_disposed) saveState.value = MdSaveState.saving;
       try {
         await File(path).writeAsString(t);
+        _diskText = t;
         if (!_disposed && text.text == t) saveState.value = MdSaveState.saved;
       } catch (_) {
         if (!_disposed) saveState.value = MdSaveState.unsaved;
@@ -456,6 +475,88 @@ class MarkdownEditorController extends ChangeNotifier {
       '$storageKey.theme.${t.dark ? 'dark' : 'light'}':
           json, // this mode's copy
     });
+  }
+
+  // ---------------------------------------------------------- presets ---
+  static const presetCount = 5; // slots 1..5, slot 0 = base (in code)
+
+  final List<MdTheme?> _lightPresets = List<MdTheme?>.filled(
+    presetCount + 1,
+    null,
+  );
+  final List<MdTheme?> _darkPresets = List<MdTheme?>.filled(
+    presetCount + 1,
+    null,
+  );
+  final Map<bool, int> _slots = {false: 0, true: 0}; // key = isDark
+
+  /// Selected slot (0-5) for the CURRENT light/dark mode.
+  final ValueNotifier<int> activePreset = ValueNotifier(0);
+
+  /// Bumped whenever a preset is saved, so the UI can rebuild.
+  final ValueNotifier<int> presetRev = ValueNotifier(0);
+
+  List<MdTheme?> _presets(bool dark) => dark ? _darkPresets : _lightPresets;
+  String _presetKey(bool dark, int slot) =>
+      '$storageKey.preset.${dark ? 'dark' : 'light'}.$slot';
+
+  MdTheme baseFor(bool dark) => dark ? MdTheme.dark() : MdTheme.light();
+
+  /// Slot 0 or an empty slot = the base theme.
+  MdTheme presetTheme(bool dark, int slot) =>
+      slot == 0 ? baseFor(dark) : (_presets(dark)[slot] ?? baseFor(dark));
+
+  bool isPresetSaved(int slot) =>
+      slot > 0 && _presets(theme.value.dark)[slot] != null;
+
+  static bool _same(MdTheme a, MdTheme b) =>
+      jsonEncode(a.toJson()) == jsonEncode(b.toJson());
+
+  /// Working theme differs from the selected preset (unsaved changes).
+  bool get isDirty => !_same(
+    theme.value,
+    presetTheme(theme.value.dark, activePreset.value),
+  );
+
+  /// Working theme already equals the base theme.
+  bool get isAtBase => _same(theme.value, baseFor(theme.value.dark));
+
+  Future<void> _loadPresets() async {
+    for (final dark in [false, true]) {
+      final mode = dark ? 'dark' : 'light';
+      for (var i = 1; i <= presetCount; i++) {
+        final t = _decodeTheme(await storage.read(_presetKey(dark, i)));
+        _presets(dark)[i] = (t != null && t.dark == dark) ? t : null;
+      }
+      final s = int.tryParse(
+        await storage.read('$storageKey.slot.$mode') ?? '',
+      );
+      _slots[dark] = (s ?? 0).clamp(0, presetCount).toInt();
+    }
+    activePreset.value = _slots[theme.value.dark] ?? 0;
+    presetRev.value++;
+  }
+
+  /// Load a slot into the working theme (0 = base).
+  void selectPreset(int slot) {
+    final dark = theme.value.dark;
+    _slots[dark] = slot;
+    activePreset.value = slot;
+    updateTheme(presetTheme(dark, slot));
+    storage.write('$storageKey.slot.${dark ? 'dark' : 'light'}', '$slot');
+  }
+
+  /// Undo changes: working theme goes back to base. Saved presets untouched.
+  void resetToBase() => updateTheme(baseFor(theme.value.dark));
+
+  /// Save the working theme into the selected slot (1-5 only).
+  Future<void> saveToPreset() async {
+    final slot = activePreset.value;
+    if (slot == 0) return;
+    final t = theme.value;
+    _presets(t.dark)[slot] = t;
+    presetRev.value++;
+    await storage.write(_presetKey(t.dark, slot), jsonEncode(t.toJson()));
   }
 
   // ------------------------------------------------------------ undo/redo ---
@@ -559,8 +660,18 @@ class MarkdownEditorController extends ChangeNotifier {
     await init();
     final isWeb =
         pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://');
-    final uri = isWeb ? pathOrUrl : Uri.file(pathOrUrl).toString();
-    _insertBlock('![$alt]($uri)');
+    if (isWeb) {
+      _insertBlock('![$alt]($pathOrUrl)');
+      return;
+    }
+    try {
+      final bytes = await File(pathOrUrl).readAsBytes();
+      final ext = pth.extension(pathOrUrl).replaceFirst('.', '').toLowerCase();
+      final rel = await _storeImage(bytes, ext.isEmpty ? 'png' : ext);
+      _insertImage('![$alt]($rel)');
+    } catch (_) {
+      _insertImage('![$alt](${Uri.file(pathOrUrl)})'); // old behaviour
+    }
   }
 
   Future<void> setText(String s, {bool cursorAtStart = false}) async {
@@ -796,6 +907,23 @@ class MarkdownEditorController extends ChangeNotifier {
     );
   }
 
+  /// Image link: inline inside a table row, its own block everywhere else.
+  void _insertImage(String md) {
+    final t = text.text;
+    final s = _sel;
+    final ls = s.start == 0 ? 0 : t.lastIndexOf('\n', s.start - 1) + 1;
+    var le = t.indexOf('\n', s.end);
+    if (le < 0) le = t.length;
+    if (t.substring(ls, le).trimLeft().startsWith('|')) {
+      _apply(
+        t.replaceRange(s.start, s.end, md),
+        TextSelection.collapsed(offset: s.start + md.length),
+      );
+    } else {
+      _insertBlock(md);
+    }
+  }
+
   void insertEmoji(String e) {
     final t = text.text;
     final s = _sel;
@@ -845,7 +973,17 @@ class MarkdownEditorController extends ChangeNotifier {
         lead = '\n';
       }
     }
-    final trail = (b < t.length && t[b] == '\n') ? '' : '\n';
+    // final trail = (b < t.length && t[b] == '\n') ? '' : '\n';
+    final String trail;
+    if (b >= t.length) {
+      trail = '\n';
+    } else if (t[b] != '\n') {
+      trail = '\n\n';
+    } else if (b + 1 < t.length && t[b + 1] != '\n') {
+      trail = '\n';
+    } else {
+      trail = '';
+    }
     final out = t.replaceRange(a, b, '$lead$body$trail');
     final base = a + lead.length;
     final ns = selOffset != null
@@ -963,7 +1101,72 @@ class MarkdownEditorController extends ChangeNotifier {
     _insertBlock(toc);
   }
 
-  // ------------------------------------------------------- save as / open --
+  // ------------------------------------------------------------ images ---
+  String? _scratchBase;
+
+  /// Folder that relative image paths resolve against.
+  String? get docBaseDir =>
+      docPath.value != null ? pth.dirname(docPath.value!) : _scratchBase;
+
+  Future<Directory> _imagesDir() async {
+    await init();
+    final d = Directory(pth.join(docBaseDir!, 'images'));
+    if (!await d.exists()) await d.create(recursive: true);
+    return d;
+  }
+
+  /// Writes bytes into images/ and returns the relative path for markdown.
+  Future<String> _storeImage(Uint8List bytes, String ext) async {
+    final dir = await _imagesDir();
+    await for (final f in dir.list()) {
+      if (f is! File || await f.length() != bytes.length) continue;
+      if (listEquals(await f.readAsBytes(), bytes)) {
+        return 'images/${pth.basename(f.path)}'; // same picture: reuse it
+      }
+    }
+    final stamp = DateTime.now().toIso8601String().replaceAll(
+      RegExp(r'[^0-9]'),
+      '',
+    );
+    final name = 'img_$stamp.$ext';
+    await File(pth.join(dir.path, name)).writeAsBytes(bytes);
+    return 'images/$name';
+  }
+
+  /// Toolbar button: image on the clipboard -> images/ + markdown link.
+  Future<bool> pasteImageFromClipboard() async {
+    await init();
+    final bytes = await Pasteboard.image;
+    if (bytes == null || bytes.isEmpty) return false;
+    final rel = await _storeImage(bytes, 'png');
+    _insertImage('![image]($rel)');
+    return true;
+  }
+
+  /// Ctrl+V: text first (so copying from Excel/Word stays text),
+  /// then an image if the clipboard has no text.
+  Future<void> pasteSmart() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final t = data?.text;
+    if (t != null && t.isNotEmpty) {
+      await insertText(t);
+      return;
+    }
+    await pasteImageFromClipboard();
+  }
+
+  /// Pick an image file, copy it into images/.
+  Future<void> insertImageFromFile() async {
+    await init();
+    final file = await FilePicker.pickFile(type: FileType.image);
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    final ext = pth.extension(file.name).replaceFirst('.', '').toLowerCase();
+    final rel = await _storeImage(bytes, ext.isEmpty ? 'png' : ext);
+    _insertImage('![image]($rel)');
+  }
+
+  // -------------------------------------------------------- save as / export bundle --
   String _defaultName() {
     final stamp = DateTime.now()
         .toIso8601String()
@@ -972,21 +1175,104 @@ class MarkdownEditorController extends ChangeNotifier {
     return 'markdown_$stamp.md';
   }
 
-  /// "Save as" dialog (file_picker). Returns where it was saved, or null if cancelled.
+  static final _imgRe = RegExp(r'(!\[[^\]]*\]\()([^)\s]+)((?:\s+"[^"]*")?\))');
+
+  File? _resolveImage(String raw) {
+    final uri = Uri.tryParse(raw);
+    if (uri == null) return null;
+    String? path;
+    if (uri.scheme == 'file') {
+      path = uri.toFilePath();
+    } else if (uri.scheme.isEmpty && docBaseDir != null) {
+      String rel;
+      try {
+        rel = Uri.decodeComponent(uri.path);
+      } catch (_) {
+        rel = uri.path;
+      }
+      path = pth.isAbsolute(rel) ? rel : pth.join(docBaseDir!, rel);
+    }
+    if (path == null) return null;
+    final f = File(path);
+    return f.existsSync() ? f : null;
+  }
+
+  /// The markdown with image paths rewritten to images/NAME, plus only the
+  /// image files that are actually used.
+  _Bundle _bundle() {
+    final files = <String, File>{};
+    final byPath = <String, String>{};
+    final out = text.text.replaceAllMapped(_imgRe, (m) {
+      final src = _resolveImage(m.group(2)!);
+      if (src == null) return m[0]!;
+      final rel = byPath.putIfAbsent(src.path, () {
+        var name = pth.basename(src.path);
+        var n = 1;
+        while (files.containsKey('images/$name')) {
+          name =
+              '${pth.basenameWithoutExtension(src.path)}_${n++}'
+              '${pth.extension(src.path)}';
+        }
+        files['images/$name'] = src;
+        return 'images/$name';
+      });
+      return '${m.group(1)}$rel${m.group(3)}';
+    });
+    return (markdown: out, files: files);
+  }
+
+  String get _groupName => docPath.value != null
+      ? pth.basename(pth.dirname(docPath.value!))
+      : 'Scratch';
+
+  String get _docFileName =>
+      docPath.value != null ? pth.basename(docPath.value!) : _defaultName();
+
+  /// Zip layout:  Group/Doc.md  +  Group/images/...
+  Uint8List _zip(_Bundle b) {
+    final arc = Archive()
+      ..addFile(
+        ArchiveFile.bytes('$_groupName/$_docFileName', utf8.encode(b.markdown)),
+      );
+    for (final e in b.files.entries) {
+      arc.addFile(
+        ArchiveFile.bytes('$_groupName/${e.key}', e.value.readAsBytesSync()),
+      );
+    }
+    return Uint8List.fromList(ZipEncoder().encode(arc));
+  }
+
+  Future<void> _copyImages(Map<String, File> files, String dir) async {
+    for (final e in files.entries) {
+      final dest = File(pth.joinAll([dir, ...e.key.split('/')]));
+      if (pth.equals(dest.path, e.value.path)) continue;
+      await dest.parent.create(recursive: true);
+      await e.value.copy(dest.path);
+    }
+  }
+
+  /// "Save as". Desktop: Doc.md + an images/ folder beside it (only if the
+  /// doc uses images). Phones can't write beside a picked file, so a doc
+  /// with images is saved as a zip there instead.
   Future<String?> saveAs() async {
-    final bytes = Uint8List.fromList(utf8.encode(text.text));
+    final b = _bundle();
+    final zip = b.files.isNotEmpty && (Platform.isAndroid || Platform.isIOS);
+    final bytes = zip ? _zip(b) : Uint8List.fromList(utf8.encode(b.markdown));
+    final name = zip
+        ? '${pth.basenameWithoutExtension(_docFileName)}.zip'
+        : _docFileName;
     final uri = await FilePicker.saveFile(
       dialogTitle: 'Save Markdown',
-      fileName: _defaultName(),
+      fileName: name,
       bytes: bytes,
     );
     if (uri == null) return null;
     if (uri.scheme == 'file') {
-      // Some desktop versions only return the chosen path: make sure it is written.
       final f = File(uri.toFilePath());
       if (!await f.exists() || await f.length() != bytes.length) {
         await f.writeAsBytes(bytes);
       }
+      if (!zip) await _copyImages(b.files, f.parent.path);
       return f.path;
     }
     return uri.toString(); // Android returns a content:// uri
@@ -1017,6 +1303,7 @@ class MarkdownEditorController extends ChangeNotifier {
     _historyTimer?.cancel();
     _previewTimer?.cancel();
     _lastText = t; // set first so the text listener ignores the change below
+    _diskText = t;
     text.value = TextEditingValue(
       text: t,
       selection: const TextSelection.collapsed(offset: 0),
@@ -1069,6 +1356,7 @@ class MarkdownEditorController extends ChangeNotifier {
     final active = _decodeTheme(await storage.read('$storageKey.theme'));
     theme.value = active ?? MdTheme.light();
     _remember(theme.value);
+    await _loadPresets();
 
     stacked.value = await storage.read('$storageKey.stacked') == '1';
     autoInsert.value = await storage.read('$storageKey.auto') == '1';
@@ -1096,20 +1384,74 @@ class MarkdownEditorController extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ---------------------------------------------------------------- export --
-  /// Saves a .md file to Downloads. Returns the full path written.
+  static final _imgNameRe = RegExp(
+    r'!\[[^\]]*\]\(<?(?:\./)?images/([^)\s>]+)',
+  );
+
+  /// Deletes images in this doc's images/ folder that nothing uses: not the
+  /// current text, not the undo history, not another doc in the same group.
+  Future<int> cleanUnusedImages() async {
+    final base = docBaseDir;
+    if (base == null) return 0;
+    final used = <String>{};
+    void scan(String s) {
+      for (final m in _imgNameRe.allMatches(s)) {
+        var n = m.group(1)!;
+        try {
+          n = Uri.decodeComponent(n);
+        } catch (_) {}
+        used.add(n);
+      }
+    }
+
+    // Read everything memory-based BEFORE the first await.
+    scan(text.text);
+    for (final h in _history) {
+      scan(h.text);
+    }
+    final open = docPath.value;
+
+    try {
+      if (open != null) {
+        await for (final f in Directory(base).list()) {
+          if (f is File &&
+              f.path.toLowerCase().endsWith('.md') &&
+              !pth.equals(f.path, open)) {
+            scan(await f.readAsString());
+          }
+        }
+      }
+      final dir = Directory(pth.join(base, 'images'));
+      if (!await dir.exists()) return 0;
+      var n = 0;
+      await for (final f in dir.list()) {
+        if (f is File && !used.contains(pth.basename(f.path))) {
+          await f.delete();
+          n++;
+        }
+      }
+      return n;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// Saves to Downloads. A doc with images becomes a .zip
+  /// (Group/Doc.md + Group/images/...), otherwise a plain .md.
   Future<String> exportToDownloads() async {
-    final stamp = DateTime.now()
-        .toIso8601String()
-        .substring(0, 19)
-        .replaceAll(RegExp(r'[:T]'), '-');
-    final name = 'markdown_$stamp.md';
+    final b = _bundle();
+    final zip = b.files.isNotEmpty;
+    final base = docPath.value != null
+        ? pth.basenameWithoutExtension(docPath.value!)
+        : pth.basenameWithoutExtension(_defaultName());
+    final name = zip ? '$base.zip' : '$base.md';
+    final bytes = zip ? _zip(b) : Uint8List.fromList(utf8.encode(b.markdown));
+
     final candidates = <Future<Directory?>>[
       if (Platform.isAndroid)
         Future.value(Directory('/storage/emulated/0/Download')),
       if (!Platform.isAndroid) getDownloadsDirectory(),
-      if (Platform.isAndroid)
-        getExternalStorageDirectory(), // app-specific fallback
+      if (Platform.isAndroid) getExternalStorageDirectory(),
       getApplicationDocumentsDirectory(),
     ];
     Object? lastError;
@@ -1119,7 +1461,7 @@ class MarkdownEditorController extends ChangeNotifier {
         if (dir == null) continue;
         if (!await dir.exists()) await dir.create(recursive: true);
         final file = File('${dir.path}${Platform.pathSeparator}$name');
-        await file.writeAsString(text.text);
+        await file.writeAsBytes(bytes);
         return file.path;
       } catch (e) {
         lastError = e;
@@ -1152,6 +1494,8 @@ class MarkdownEditorController extends ChangeNotifier {
     autoInsert.dispose();
     pendingVerses.dispose();
     wordCount.dispose();
+    activePreset.dispose();
+    presetRev.dispose();
     super.dispose();
   }
 }

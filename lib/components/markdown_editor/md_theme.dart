@@ -16,7 +16,9 @@ enum MdColor {
   codeBackground('Code background'),
   codeText('Code text'),
   quoteBar('Quote bar'),
-  quoteBackground('Quote background');
+  quoteBackground('Quote background'),
+  tableRowA('Table row A'),
+  tableRowB('Table row B');
 
   const MdColor(this.label);
   final String label;
@@ -34,6 +36,7 @@ class MdTheme {
     this.contentPadding = 16,
     this.fontFamily,
     this.monoEditor = true,
+    this.zebraTables = false,
   });
 
   final bool dark;
@@ -45,6 +48,7 @@ class MdTheme {
   final double contentPadding;
   final String? fontFamily; // null = system default
   final bool monoEditor;
+  final bool zebraTables;
 
   static const List<String> _monoFallback = ['monospace', 'Courier New'];
 
@@ -67,6 +71,8 @@ class MdTheme {
       MdColor.codeText: Color(0xFF1F2328),
       MdColor.quoteBar: Color(0xFFD0D7DE),
       MdColor.quoteBackground: Color(0xFFF6F8FA),
+      MdColor.tableRowA: Color(0xFFFFFFFF),
+      MdColor.tableRowB: Color(0xFFF6F8FA),
     },
   );
 
@@ -86,6 +92,8 @@ class MdTheme {
       MdColor.codeText: Color(0xFFE6EDF3),
       MdColor.quoteBar: Color(0xFF3D444D),
       MdColor.quoteBackground: Color(0xFF222222),
+      MdColor.tableRowA: Color(0xFF1B1B1B),
+      MdColor.tableRowB: Color(0xFF222222),
     },
   );
 
@@ -100,6 +108,7 @@ class MdTheme {
         fontFamily: fontFamily,
         clearFontFamily: fontFamily == null,
         monoEditor: monoEditor,
+        zebraTables: zebraTables,
       );
 
   MdTheme withColor(MdColor k, Color v) => copyWith(colors: {...colors, k: v});
@@ -114,6 +123,7 @@ class MdTheme {
     String? fontFamily,
     bool clearFontFamily = false,
     bool? monoEditor,
+    bool? zebraTables,
   }) => MdTheme(
     dark: dark,
     colors: colors ?? this.colors,
@@ -124,6 +134,7 @@ class MdTheme {
     contentPadding: contentPadding ?? this.contentPadding,
     fontFamily: clearFontFamily ? null : (fontFamily ?? this.fontFamily),
     monoEditor: monoEditor ?? this.monoEditor,
+    zebraTables: zebraTables ?? this.zebraTables,
   );
 
   // ------------------------------------------------------------- persistence
@@ -137,6 +148,7 @@ class MdTheme {
     'contentPadding': contentPadding,
     'fontFamily': fontFamily,
     'monoEditor': monoEditor,
+    'zebraTables': zebraTables,
   };
 
   factory MdTheme.fromJson(Map<String, dynamic> j) {
@@ -155,6 +167,7 @@ class MdTheme {
       contentPadding: (j['contentPadding'] as num?)?.toDouble(),
       fontFamily: j['fontFamily'] as String?,
       monoEditor: j['monoEditor'] as bool?,
+      zebraTables: j['zebraTables'] as bool?,
     );
   }
 
@@ -287,6 +300,7 @@ class MdTheme {
         border: Border(top: BorderSide(color: c(MdColor.border), width: 2)),
       ),
       tableBorder: TableBorder.all(color: c(MdColor.border)),
+      tableColumnWidth: const IntrinsicColumnWidth(),
       tableHead: body.copyWith(fontWeight: FontWeight.w600),
       tableBody: body,
       tableCellsPadding: const EdgeInsets.all(8),

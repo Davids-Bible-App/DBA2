@@ -14,6 +14,8 @@ import 'package:dba2/services/windows/window_persistence_service.dart';
 import 'components/audio/services/audio_init.dart';
 import 'components/audio/services/audio_library.dart';
 
+import 'package:just_audio_media_kit/just_audio_media_kit.dart';
+
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:dba2/storage/profile/db.dart';
@@ -29,6 +31,13 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await initAudioBackground();
+
+  // Release builds on Windows use media_kit (bundled decoders, plays Opus
+  // on any PC). Debug builds keep the default windows_plus backend so hot
+  // restart stays safe.
+  if (defaultTargetPlatform == TargetPlatform.windows && kReleaseMode) {
+    JustAudioMediaKit.ensureInitialized(windows: true);
+  }
 
   if (defaultTargetPlatform == TargetPlatform.windows) {
     // Initialize window manager for desktop

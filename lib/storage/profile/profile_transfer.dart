@@ -180,6 +180,9 @@ class ProfileTransfer {
           INSERT OR REPLACE INTO md_store (key, value)
           SELECT i.key, i.value FROM imp.md_store i
           WHERE i.key IN ('md_editor.theme', 'md_editor.stacked', 'md_editor.auto')
+             OR i.key LIKE 'md_editor.theme.%'
+             OR i.key LIKE 'md_editor.preset.%'
+             OR i.key LIKE 'md_editor.slot.%'
              OR (i.key = 'md_editor.text'
                  AND COALESCE(
                    (SELECT value FROM md_store WHERE key = 'md_editor.text'),

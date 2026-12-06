@@ -163,7 +163,10 @@ class AudioLibrary {
         .list()
         .where(
           (e) =>
-              e is File && (e.path.endsWith('.m4a') || e.path.endsWith('.mp3')),
+              e is File &&
+              (e.path.endsWith('.m4a') ||
+                  e.path.endsWith('.mp3') ||
+                  e.path.endsWith('.opus')),
         )
         .map((e) => e.path)
         .toList();

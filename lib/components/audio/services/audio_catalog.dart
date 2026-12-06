@@ -62,6 +62,12 @@ const kBuiltInCatalog = <AudioPack>[
     description: 'English Standard version, Read By Unknown Author, m4a',
     sizeMb: 803,
   ),
+  AudioPack(
+    name: 'Biblia Warszawska Classic 3.1',
+    url: 'https://github.com/Davids-Bible-App/DBA2/releases/download/DBA2/Warszawska.zip',
+    description: 'Warszawska version, Read By Unknown Author, opus',
+    sizeMb: 1024,
+  ),
 ];
 
 Future<List<AudioPack>> loadCatalog() async {

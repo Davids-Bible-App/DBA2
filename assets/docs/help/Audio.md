@@ -2,9 +2,9 @@
 
 ### What it does
 
-Use the audio footer to listen to Bible chapters while you read. The player supports choosing an audio author/version, chapter navigation, loop playback, independant playback from reader via sync toggle, and import/delete Authors(Audio-Bibles).
+Listen to different Audio Bibles. The player supports choosing an audio author/version, chapter navigation, loop playback, independant playback from reader via desync toggles.
 
-Opening the Audio Tray fully, reveals a Timer System Countdown to Pause the Audio, after your specified time period.
+Built in Timer System Countdown to Pause the Audio, after your specified time period.
 
 ### Controls
 
@@ -19,10 +19,10 @@ Opening the Audio Tray fully, reveals a Timer System Countdown to Pause the Audi
 
 ### Importing audio
 
-- Open the audio menu and choose **Import Zip** to add a new audio package.
+- Open the audio menu and choose **Import Zip** to add a new audio package or download.
 - Use **Delete Author** to remove the currently selected audio author/version.
 
 ### Notes
 
-- _If no audio package is available, the audio controls will remain disabled until an author is imported._
-- _Audio files are loaded from the app's local audio storage, so the player works offline once imported._
+- _If no audio package is available, the audio controls will remain disabled until an author is imported or downloaded._
+- _Audio files are loaded from the app's local audio storage or downloaded, so the player works offline once the audio is acquired._

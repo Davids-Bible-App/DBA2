@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'md_controller.dart';
+
+import 'package:dba2/ui/widgets/toast.dart';
+
 import 'md_theme.dart';
 
 /// Live theme tweaker: changes apply instantly to the editor behind it
@@ -15,9 +18,9 @@ Future<void> showMdThemeEditor(
     builder: (ctx) => Dialog(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520, maxHeight: 680),
-        child: ValueListenableBuilder<MdTheme>(
-          valueListenable: c.theme,
-          builder: (ctx, th, _) => _ThemePanel(controller: c, theme: th),
+        child: ListenableBuilder(
+          listenable: Listenable.merge([c.theme, c.activePreset, c.presetRev]),
+          builder: (ctx, _) => _ThemePanel(controller: c, theme: c.theme.value),
         ),
       ),
     ),
@@ -83,21 +86,7 @@ class _ThemePanel extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             children: [
-              Wrap(
-                spacing: 8,
-                children: [
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.light_mode_outlined),
-                    label: const Text('Light preset'),
-                    onPressed: () => set(MdTheme.light()),
-                  ),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.dark_mode_outlined),
-                    label: const Text('Dark preset'),
-                    onPressed: () => set(MdTheme.dark()),
-                  ),
-                ],
-              ),
+              _PresetBar(controller: c),
               const SizedBox(height: 12),
               slider(
                 'Editor font',
@@ -163,34 +152,43 @@ class _ThemePanel extends StatelessWidget {
                 value: theme.monoEditor,
                 onChanged: (v) => set(theme.copyWith(monoEditor: v)),
               ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Striped table rows'),
+                subtitle: const Text('Alternate two row colours (set below)'),
+                value: theme.zebraTables,
+                onChanged: (v) => set(theme.copyWith(zebraTables: v)),
+              ),
               const Divider(),
               for (final slot in MdColor.values)
-                ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(slot.label),
-                  trailing: Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: theme.c(slot),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.outline,
+                if (theme.zebraTables ||
+                    (slot != MdColor.tableRowA && slot != MdColor.tableRowB))
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(slot.label),
+                    trailing: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: theme.c(slot),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Theme.of(context).colorScheme.outline,
+                        ),
+                      ),
+                    ),
+                    onTap: () => showDialog<void>(
+                      context: context,
+                      barrierColor: Colors.black12,
+                      builder: (_) => _ColorDialog(
+                        title: slot.label,
+                        initial: theme.c(slot),
+                        onChanged: (col) =>
+                            set(controller.theme.value.withColor(slot, col)),
                       ),
                     ),
                   ),
-                  onTap: () => showDialog<void>(
-                    context: context,
-                    barrierColor: Colors.black12,
-                    builder: (_) => _ColorDialog(
-                      title: slot.label,
-                      initial: theme.c(slot),
-                      onChanged: (col) =>
-                          set(controller.theme.value.withColor(slot, col)),
-                    ),
-                  ),
-                ),
               const SizedBox(height: 12),
             ],
           ),
@@ -303,6 +301,82 @@ class _ColorDialogState extends State<_ColorDialog> {
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Done'),
+        ),
+      ],
+    );
+  }
+}
+
+class _PresetBar extends StatelessWidget {
+  const _PresetBar({required this.controller});
+  final MarkdownEditorController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    final tt = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final dark = c.theme.value.dark;
+    final mode = dark ? 'Dark' : 'Light';
+    final slot = c.activePreset.value;
+    final dirty = c.isDirty;
+
+    final status = slot == 0
+        ? 'Base theme. Pick preset 1-5 to save your own look.'
+        : dirty
+        ? 'Preset $slot has unsaved changes.'
+        : c.isPresetSaved(slot)
+        ? 'Preset $slot saved.'
+        : 'Preset $slot is empty (looks like base).';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('$mode presets', style: tt.titleSmall),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (var i = 0; i <= MarkdownEditorController.presetCount; i++)
+              ChoiceChip(
+                showCheckmark: false,
+                label: Text(i == 0 ? 'Base' : '$i'),
+                // small dot = this slot has a saved customisation
+                avatar: c.isPresetSaved(i)
+                    ? const Icon(Icons.circle, size: 8)
+                    : null,
+                selected: slot == i,
+                onSelected: (_) => c.selectPreset(i),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          status,
+          style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              icon: const Icon(Icons.restart_alt),
+              label: const Text('Reset to base'),
+              onPressed: c.isAtBase ? null : c.resetToBase,
+            ),
+            FilledButton.icon(
+              icon: const Icon(Icons.save_outlined),
+              label: Text(slot == 0 ? 'Save' : 'Save to $slot'),
+              onPressed: (slot == 0 || !dirty)
+                  ? null
+                  : () async {
+                      await c.saveToPreset();
+                      showToast('Saved to $mode preset $slot');
+                    },
+            ),
+          ],
         ),
       ],
     );

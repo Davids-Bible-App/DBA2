@@ -11,6 +11,7 @@ import 'package:dba2/main/search/send_to_editor.dart';
 import 'package:dba2/ui/sidebar_reveal.dart';
 import 'package:dba2/ui/widgets/overlay_lock.dart';
 import 'package:dba2/ui/widgets/toast.dart';
+import 'package:dba2/main/gallery/documents/doc_catalog_dialog.dart';
 
 String _ago(DateTime t) {
   final d = DateTime.now().difference(t);
@@ -82,11 +83,15 @@ class _DocsPanelState extends State<DocsPanel> {
   }
 
   // ------------------------------------------------------------- actions ---
-  Future<void> _open(String path, {bool edit = false}) async {
+  Future<void> _open(
+    String path, {
+    bool edit = false,
+    bool isNew = false,
+  }) async {
     final md = _md;
     final reveal = SidebarReveal.of(context); // grab before any await
     setState(() => _active = path);
-    context.read<DocsController>().touch(path);
+    context.read<DocsController>().touch(path, markOpened: !isNew);
     try {
       await md.openDoc(path, edit: edit);
     } catch (e) {
@@ -145,18 +150,14 @@ class _DocsPanelState extends State<DocsPanel> {
     );
   }
 
-  Future<void> _newDoc([String? group]) async {
+  Future<void> _newDoc(String group) async {
     final d = context.read<DocsController>();
-    group ??= d.groups.isEmpty
-        ? await d.createGroup('My Docs')
-        : await _pickGroup(d);
-    if (group == null || !mounted) return;
     final name = await promptDialog(context, title: 'New document');
     if (name == null || !mounted) return;
     final path = await d.createDoc(group, name);
     if (!mounted) return;
-    setState(() => _openGroups.add(group!)); // show where it went
-    await _open(path, edit: true); // new doc -> edit mode
+    setState(() => _openGroups.add(group)); // show where it went
+    await _open(path, edit: true, isNew: true); // new doc -> edit mode
   }
 
   Future<void> _newGroup() async {
@@ -186,7 +187,11 @@ class _DocsPanelState extends State<DocsPanel> {
       destructive: true,
     );
     if (!ok) return;
-    if (_md.docPath.value == e.path) await _md.closeDoc();
+    if (_md.docPath.value == e.path) {
+      await _md.closeDoc();
+    } else {
+      await _md.saveNow(); // protect images just pasted into the open doc
+    }
     await d.deleteDoc(e);
   }
 
@@ -209,6 +214,7 @@ class _DocsPanelState extends State<DocsPanel> {
       title: 'Move to which group?',
     );
     if (target == null) return;
+    if (_md.docPath.value == e.path) await _md.saveNow();
     final np = await d.moveDoc(e, target);
     if (_md.docPath.value == e.path) _md.docPath.value = np; // keep autosaving
     if (!mounted) return;
@@ -231,6 +237,26 @@ class _DocsPanelState extends State<DocsPanel> {
     final open = _md.docPath.value;
     if (open != null && p.isWithin(d.groupPath(g), open)) await _md.closeDoc();
     await d.deleteGroup(g);
+  }
+
+  Future<void> _cleanImages(String g) async {
+    final d = context.read<DocsController>();
+    await _md.saveNow(); // so a just-pasted image counts as used
+    final n = await d.cleanImages(g);
+    showToast(
+      n == 0
+          ? 'No unused images'
+          : 'Removed $n unused image${n == 1 ? '' : 's'}',
+    );
+  }
+
+  /// Saves first, so an image just pasted into the open doc counts as used.
+  Future<int> _unusedCount(String g) async {
+    final d = context.read<DocsController>();
+    await _md
+        .init(); // saving before the editor was ever opened would be unsafe
+    await _md.saveNow();
+    return d.countUnusedImages(g);
   }
 
   // --------------------------------------------------------------- build ---
@@ -306,7 +332,7 @@ class _DocsPanelState extends State<DocsPanel> {
     );
   }
 
-  // One line: Recent | New doc | New group
+  // One line: Recent | New group | Download
   Widget _toolbar() {
     final cs = Theme.of(context).colorScheme;
     final style = TextButton.styleFrom(
@@ -345,17 +371,17 @@ class _DocsPanelState extends State<DocsPanel> {
           Expanded(
             child: TextButton.icon(
               style: style,
-              onPressed: _newDoc,
-              icon: const Icon(Icons.note_add_outlined, size: 18),
-              label: const Text('New doc', overflow: TextOverflow.ellipsis),
+              onPressed: _newGroup,
+              icon: const Icon(Icons.create_new_folder_outlined, size: 18),
+              label: const Text('New group', overflow: TextOverflow.ellipsis),
             ),
           ),
           Expanded(
             child: TextButton.icon(
               style: style,
-              onPressed: _newGroup,
-              icon: const Icon(Icons.create_new_folder_outlined, size: 18),
-              label: const Text('New group', overflow: TextOverflow.ellipsis),
+              onPressed: () => showDocCatalog(context),
+              icon: const Icon(Icons.cloud_download_outlined, size: 18),
+              label: const Text('Download', overflow: TextOverflow.ellipsis),
             ),
           ),
         ],
@@ -536,22 +562,35 @@ class _DocsPanelState extends State<DocsPanel> {
                         ),
                       ),
                     ),
+                    IconButton(
+                      tooltip: 'New doc in this group',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.note_add_outlined, size: 22),
+                      onPressed: () => _newDoc(g),
+                    ),
                     PopupMenuButton<String>(
                       onSelected: (v) => switch (v) {
-                        'new' => _newDoc(g),
                         'rename' => _renameGroup(g),
+                        'clean' => _cleanImages(g),
                         _ => _deleteGroup(g),
                       },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
-                          value: 'new',
-                          child: Text('New doc here'),
-                        ),
-                        PopupMenuItem(
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(
                           value: 'rename',
                           child: Text('Rename group'),
                         ),
                         PopupMenuItem(
+                          value: 'clean',
+                          child: FutureBuilder<int>(
+                            future: _unusedCount(g),
+                            builder: (_, snap) => Text(
+                              snap.hasData
+                                  ? 'Remove unused images [${snap.data}]'
+                                  : 'Remove unused images',
+                            ),
+                          ),
+                        ),
+                        const PopupMenuItem(
                           value: 'delete',
                           child: Text('Delete group'),
                         ),
@@ -659,9 +698,23 @@ class _DocRowState extends State<_DocRow> {
   bool _hover = false;
 
   String _subtitle(DocEntry e) {
+    // Whichever happened last wins: added, opened or edited.
+    DateTime? last;
+    var label = '';
+    void consider(DateTime? t, String name) {
+      if (t != null && (last == null || t.isAfter(last!))) {
+        last = t;
+        label = name;
+      }
+    }
+
+    consider(e.added, 'added');
+    consider(e.opened, 'opened');
+    consider(e.modified, 'edited');
+
     final parts = <String>[
       if (widget.showGroup) e.group,
-      if (e.modified != null) 'updated ${_ago(e.modified!)}',
+      if (last != null) '$label ${_ago(last!)}',
       _size(e.size),
     ];
     return parts.join(' · ');
