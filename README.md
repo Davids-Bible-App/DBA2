@@ -3,6 +3,8 @@
 An Android Bible study app built natively in Flutter (not a ported web view).
 Not on Android PlayStore Yet!
 
+[Get the latest APK for Android here:](https://github.com/Davids-Bible-App/DBA2/releases/tag/DBA2)
+
 Windows Version now available on Microsoft Store.
 
 [Microsoft Web Store URL](https://apps.microsoft.com/detail/9NK5B1B0FRVS)
