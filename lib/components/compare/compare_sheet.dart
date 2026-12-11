@@ -114,37 +114,40 @@ class _ComparePageState extends State<ComparePage> {
           const SizedBox(width: 8),
         ],
       ),
-      body: Column(
-        children: [
-          _EditionsPanel(ctl: _ctl, open: _showEditions),
-          // Gestures sit BELOW the panel, so scrolling the edition list can
-          // never count as a "close" swipe.
-          Expanded(
-            child: ListenableBuilder(
-              listenable: _ctl,
-              builder: (context, child) {
-                final browsing = _ctl.mode == CompareMode.single;
-                return _SwipeGestures(
-                  atTop: () => !_scroll.hasClients || _scroll.offset <= 1,
-                  onDown: () => _setPanel(true),
-                  onUp: () => _setPanel(false),
-                  onLeft: browsing ? _ctl.nextVerse : null,
-                  onRight: browsing ? _ctl.prevVerse : null,
-                  onMulti: () => Navigator.of(context).maybePop(),
-                  child: child!, // built once, not on every verse change
-                );
-              },
-              child: Column(
-                children: [
-                  _ModeBar(ctl: _ctl),
-                  Expanded(
-                    child: _CardGrid(ctl: _ctl, scroll: _scroll),
-                  ),
-                ],
+      body: SafeArea(
+        top: false, // the AppBar already handles the top
+        child: Column(
+          children: [
+            _EditionsPanel(ctl: _ctl, open: _showEditions),
+            // Gestures sit BELOW the panel, so scrolling the edition list can
+            // never count as a "close" swipe.
+            Expanded(
+              child: ListenableBuilder(
+                listenable: _ctl,
+                builder: (context, child) {
+                  final browsing = _ctl.mode == CompareMode.single;
+                  return _SwipeGestures(
+                    atTop: () => !_scroll.hasClients || _scroll.offset <= 1,
+                    onDown: () => _setPanel(true),
+                    onUp: () => _setPanel(false),
+                    onLeft: browsing ? _ctl.nextVerse : null,
+                    onRight: browsing ? _ctl.prevVerse : null,
+                    onMulti: () => Navigator.of(context).maybePop(),
+                    child: child!, // built once, not on every verse change
+                  );
+                },
+                child: Column(
+                  children: [
+                    _ModeBar(ctl: _ctl),
+                    Expanded(
+                      child: _CardGrid(ctl: _ctl, scroll: _scroll),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

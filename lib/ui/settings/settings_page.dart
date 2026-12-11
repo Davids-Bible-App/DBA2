@@ -12,6 +12,8 @@ import 'package:dba2/main/gallery/documents/docs_controller.dart';
 import 'package:dba2/main/gallery/common.dart';
 import 'package:dba2/components/markdown_editor/markdown_editor.dart';
 import 'package:dba2/ui/widgets/toast.dart';
+import 'package:flutter/foundation.dart';
+import 'package:dba2/services/update_dialog.dart';
 
 /// Full-screen settings (pushed as a route).
 class SettingsPage extends StatelessWidget {
@@ -295,6 +297,13 @@ class SettingsBody extends StatelessWidget {
       SettingsSection(
         title: 'About',
         children: [
+          if (defaultTargetPlatform == TargetPlatform.android)
+            SettingsTile(
+              icon: Icons.system_update_outlined,
+              title: 'Check for updates',
+              subtitle: 'Download the latest version',
+              onTap: () => checkForUpdateManually(context),
+            ),
           SettingsNavTile(
             icon: Icons.info_outline,
             title: 'About this app',
@@ -310,7 +319,12 @@ class SettingsBody extends StatelessWidget {
       slivers: [
         header,
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            0,
+            16,
+            32 + MediaQuery.viewPaddingOf(context).bottom,
+          ),
           sliver: SliverList.list(
             children: [
               for (final (i, s) in sections.indexed)

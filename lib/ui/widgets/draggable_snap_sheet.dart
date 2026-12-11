@@ -1394,7 +1394,7 @@ class ModalSnapSheetRoute<T> extends PopupRoute<T> {
     this.dragHandleSize = const Size(32, 4),
     this.showDragHandle = true,
     this.resizeContent = false,
-    this.useSafeArea = false,
+    this.useSafeArea = true,
     this.shape,
     this.elevation = 1.0,
     this.maxWidth = 640,
@@ -1620,7 +1620,8 @@ class ModalSnapSheetRoute<T> extends PopupRoute<T> {
       ),
     );
     if (useSafeArea) {
-      page = SafeArea(top: !setTop, bottom: setTop, child: page);
+      page = SafeArea(top: !setTop, bottom: true, child: page);
+      // page = SafeArea(top: !setTop, bottom: setTop, child: page);
     }
     return capturedThemes?.wrap(page) ?? page;
   }
@@ -1781,7 +1782,7 @@ Future<T?> showModalSnapSheet<T>({
   Size dragHandleSize = const Size(32, 4),
   bool showDragHandle = true,
   bool resizeContent = false,
-  bool useSafeArea = false,
+  bool useSafeArea = true,
   ShapeBorder? shape,
   double elevation = 1.0,
   double maxWidth = 640,

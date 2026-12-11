@@ -157,12 +157,12 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
             Positioned(
               left: 0,
               right: 0,
-              top: -5,
+              top: -20,
               child: RepaintBoundary(
                 child: SafeArea(
-                  bottom: false,
+                  bottom: true,
                   child: SizedBox(
-                    height: -20,
+                    height: 20,
                     child: IgnorePointer(
                       child: DecoratedBox(
                         decoration: BoxDecoration(

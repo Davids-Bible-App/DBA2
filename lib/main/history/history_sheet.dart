@@ -12,6 +12,7 @@ Future<void> showHistorySheet(BuildContext context) {
     context: context,
     positions: .two(min: 0.6, max: 0.9, starting: 0.6),
     sheetKey: 'history',
+    resizeContent: true, // list viewport matches the visible sheet
     builder: (_) => HistorySheet(),
   );
 }
@@ -152,7 +153,14 @@ class HistorySheet extends StatelessWidget {
               );
             },
           ),
-        const SliverToBoxAdapter(child: SizedBox(height: 50)),
+        SliverToBoxAdapter(
+          child: SizedBox(
+            height:
+                View.of(context).viewPadding.bottom /
+                    View.of(context).devicePixelRatio +
+                16,
+          ),
+        ),
       ],
     );
   }

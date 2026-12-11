@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:dba2/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -195,7 +197,7 @@ class SidebarRevealState extends State<SidebarReveal>
   }
 
   Widget _buildLayers(BuildContext context, BoxConstraints constraints) {
-    _openWidth = constraints.maxWidth * widget.openFraction;
+    _openWidth = math.min(constraints.maxWidth * widget.openFraction, 500);
     final isWindows = defaultTargetPlatform == TargetPlatform.windows;
     return ColoredBox(
       color: isWindows ? Colors.black : Colors.transparent,

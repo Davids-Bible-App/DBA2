@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dba2/components/ai/ai_prefs.dart';
 import 'package:flutter/foundation.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:dba2/services/update_dialog.dart';
 
 import 'package:dba2/ui/widgets/toast.dart';
 import 'package:dba2/storage/profile/profile.dart';
@@ -64,6 +65,7 @@ class _DavidsBibleApp2State extends State<DavidsBibleApp2> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<ReaderAudioLink>().attach();
       if (mounted) context.read<AiPrefs>().detectAvailability();
+      if (mounted) _checkForUpdate();
     });
     // Stop the llama-server child process when the user closes the app window.
     _lifecycle = AppLifecycleListener(
@@ -131,6 +133,13 @@ class _DavidsBibleApp2State extends State<DavidsBibleApp2> {
     }
   }
 
+  Future<void> _checkForUpdate() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    final navContext = rootNavigatorKey.currentContext;
+    if (navContext == null) return;
+    await promptForUpdate(navContext);
+  }
+
   @override
   Widget build(BuildContext context) {
     final bible = context.read<BibleController>();
@@ -169,108 +178,133 @@ class _DavidsBibleApp2State extends State<DavidsBibleApp2> {
             });
           }
 
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              SidebarReveal(
-                dragZoneTopInset: kToolbarHeight,
-                dragZoneBottomInset: 88,
-                openFraction: 0.92,
-                fadeIn: true,
-                fadeStartOpacity: 0.3,
-                fadeEndOpacity: 1.0,
-                leftSidebar: HeroControllerScope.none(
-                  child: Navigator(
-                    onGenerateRoute: (_) => MaterialPageRoute<void>(
-                      builder: (_) => SidebarLeftContent(controller: bible),
-                    ),
-                  ),
-                ),
-                rightSidebar: HeroControllerScope.none(
-                  child: Navigator(
-                    onGenerateRoute: (_) => MaterialPageRoute<void>(
-                      builder: (sidebarCtx) => SidebarRightContent(
-                        onSwipePastFirstTab: () {
-                          if (gallery.selectedTopic != null) {
-                            gallery.selectTopic(
-                              null,
-                            ); // inside a topic: back to the titles
-                          } else {
-                            SidebarReveal.of(sidebarCtx)
-                                .close(); // on the titles: close sidebar
-                          }
-                        },
-                        topics: Material(
-                          type: MaterialType.transparency,
-                          child: TopicsPanel(
-                            controller: gallery,
-                            onJumpTo: (v) => _jumpToEntry(sidebarCtx, v),
-                            onExportToEditor: (topic, desc, verses) {
-                              final md = context
-                                  .read<MarkdownEditorController>();
-                              SidebarReveal.of(sidebarCtx).close();
-                              sendToEditor(
-                                md,
-                                [for (final v in verses) v.toMdVerse()],
-                                heading: topic,
-                                intro: desc,
-                              );
-                            },
-                            onOpenUniVerse: (verses) {
-                              if (verses.isEmpty) return;
-                              _uniVerse.value = [
-                                for (final v in verses) v.toUniVerse(),
-                              ];
-                            },
+          // Side system bars (landscape nav bar / cutout). Zero on Windows
+          // and in portrait, so this does nothing there.
+          final sides = MediaQuery.paddingOf(context);
+
+          return ColoredBox(
+            color: Colors.transparent, // what shows behind the side system bars
+            child: Padding(
+              padding: EdgeInsets.only(left: sides.left, right: sides.right),
+              child: ClipRect(
+                // stops the sliding app/shadow painting over the bar
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeLeft: true, // child SafeAreas won't apply it twice
+                  removeRight: true,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      SidebarReveal(
+                        dragZoneTopInset: kToolbarHeight,
+                        dragZoneBottomInset: 88,
+                        openFraction: 0.92,
+                        fadeIn: true,
+                        fadeStartOpacity: 0.3,
+                        fadeEndOpacity: 1.0,
+                        leftSidebar: HeroControllerScope.none(
+                          child: Navigator(
+                            onGenerateRoute: (_) => MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  SidebarLeftContent(controller: bible),
+                            ),
                           ),
                         ),
-                        notes: Material(
-                          type: MaterialType.transparency,
-                          child: NotesPanel(
-                            controller: gallery,
-                            onJumpTo: (v) => _jumpToEntry(sidebarCtx, v),
+                        rightSidebar: HeroControllerScope.none(
+                          child: Navigator(
+                            onGenerateRoute: (_) => MaterialPageRoute<void>(
+                              builder: (sidebarCtx) => SidebarRightContent(
+                                onSwipePastFirstTab: () {
+                                  if (gallery.selectedTopic != null) {
+                                    gallery.selectTopic(
+                                      null,
+                                    ); // inside a topic: back to the titles
+                                  } else {
+                                    SidebarReveal.of(
+                                      sidebarCtx,
+                                    ).close(); // on the titles: close sidebar
+                                  }
+                                },
+                                topics: Material(
+                                  type: MaterialType.transparency,
+                                  child: TopicsPanel(
+                                    controller: gallery,
+                                    onJumpTo: (v) =>
+                                        _jumpToEntry(sidebarCtx, v),
+                                    onExportToEditor: (topic, desc, verses) {
+                                      final md = context
+                                          .read<MarkdownEditorController>();
+                                      SidebarReveal.of(sidebarCtx).close();
+                                      sendToEditor(
+                                        md,
+                                        [for (final v in verses) v.toMdVerse()],
+                                        heading: topic,
+                                        intro: desc,
+                                      );
+                                    },
+                                    onOpenUniVerse: (verses) {
+                                      if (verses.isEmpty) return;
+                                      _uniVerse.value = [
+                                        for (final v in verses) v.toUniVerse(),
+                                      ];
+                                    },
+                                  ),
+                                ),
+                                notes: Material(
+                                  type: MaterialType.transparency,
+                                  child: NotesPanel(
+                                    controller: gallery,
+                                    onJumpTo: (v) =>
+                                        _jumpToEntry(sidebarCtx, v),
+                                  ),
+                                ),
+                                bookmarks: BookmarksPanel(
+                                  store: bookmarks,
+                                  onJumpTo: (v) async {
+                                    final reveal = SidebarReveal.of(sidebarCtx);
+                                    if (v.translationId.isNotEmpty &&
+                                        v.translationId !=
+                                            bible.translationId) {
+                                      await bible.setTranslation(
+                                        v.translationId,
+                                      );
+                                    }
+                                    bible.goTo(
+                                      v.bookId,
+                                      v.chapter,
+                                      verse: v.verse,
+                                      log: true,
+                                    );
+                                    reveal.close();
+                                  },
+                                ),
+                                docs: const Material(
+                                  type: MaterialType.transparency,
+                                  child: DocsPanel(),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                        bookmarks: BookmarksPanel(
-                          store: bookmarks,
-                          onJumpTo: (v) async {
-                            final reveal = SidebarReveal.of(sidebarCtx);
-                            if (v.translationId.isNotEmpty &&
-                                v.translationId != bible.translationId) {
-                              await bible.setTranslation(v.translationId);
-                            }
-                            bible.goTo(
-                              v.bookId,
-                              v.chapter,
-                              verse: v.verse,
-                              log: true,
-                            );
-                            reveal.close();
-                          },
-                        ),
-                        docs: const Material(
-                          type: MaterialType.transparency,
-                          child: DocsPanel(),
-                        ),
+                        child: child!,
                       ),
-                    ),
+                      ValueListenableBuilder<List<UniVerseItem>?>(
+                        valueListenable: _uniVerse,
+                        builder: (_, verses, _) => verses == null
+                            ? const SizedBox.shrink()
+                            : OverlayLock(
+                                active: true,
+                                child: UniVerse(
+                                  verses: verses,
+                                  onClose: () => _uniVerse.value = null,
+                                ),
+                              ),
+                      ),
+                    ],
                   ),
                 ),
-                child: child!,
               ),
-              ValueListenableBuilder<List<UniVerseItem>?>(
-                valueListenable: _uniVerse,
-                builder: (_, verses, _) => verses == null
-                    ? const SizedBox.shrink()
-                    : OverlayLock(
-                        active: true,
-                        child: UniVerse(
-                          verses: verses,
-                          onClose: () => _uniVerse.value = null,
-                        ),
-                      ),
-              ),
-            ],
+            ),
           );
         },
       ),

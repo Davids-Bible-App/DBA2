@@ -136,47 +136,55 @@ class _MemeMakerPageState extends State<MemeMakerPage> {
                       const SizedBox(width: 8),
                     ],
                   ),
-                  body: ListenableBuilder(
-                    listenable: c,
-                    builder: (context, _) {
-                      if (!c.ready) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
-                      return LayoutBuilder(
-                        builder: (context, box) {
-                          final wide = box.maxWidth > 900;
-                          final canvas = MemeCanvas(controller: c);
-                          final controls = _Controls(c: c);
-                          final pad = EdgeInsets.all(t.gap);
-                          if (wide) {
+                  body: SafeArea(
+                    top: false, // the AppBar already handles the top
+                    child: ListenableBuilder(
+                      listenable: c,
+                      builder: (context, _) {
+                        if (!c.ready) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        }
+                        return LayoutBuilder(
+                          builder: (context, box) {
+                            final wide = box.maxWidth > 900;
+                            final canvas = MemeCanvas(controller: c);
+                            final controls = _Controls(c: c);
+                            final pad = EdgeInsets.all(t.gap);
+                            if (wide) {
+                              return Padding(
+                                padding: pad,
+                                child: Row(
+                                  children: [
+                                    Expanded(child: canvas),
+                                    SizedBox(width: t.gap),
+                                    SizedBox(width: 440, child: controls),
+                                  ],
+                                ),
+                              );
+                            }
+                            final h = (box.maxHeight * 0.38).clamp(
+                              200.0,
+                              480.0,
+                            );
                             return Padding(
                               padding: pad,
-                              child: Row(
+                              child: Column(
                                 children: [
-                                  Expanded(child: canvas),
-                                  SizedBox(width: t.gap),
-                                  SizedBox(width: 440, child: controls),
+                                  SizedBox(
+                                    height: math.min(h, box.maxHeight * 0.6),
+                                    child: canvas,
+                                  ),
+                                  SizedBox(height: t.gap),
+                                  Expanded(child: controls),
                                 ],
                               ),
                             );
-                          }
-                          final h = (box.maxHeight * 0.38).clamp(200.0, 480.0);
-                          return Padding(
-                            padding: pad,
-                            child: Column(
-                              children: [
-                                SizedBox(
-                                  height: math.min(h, box.maxHeight * 0.6),
-                                  child: canvas,
-                                ),
-                                SizedBox(height: t.gap),
-                                Expanded(child: controls),
-                              ],
-                            ),
-                          );
-                        },
-                      );
-                    },
+                          },
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),

@@ -476,25 +476,28 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage>
             const SizedBox(width: 4),
           ],
         ),
-        body: Column(
-          children: [
-            if (mode != MdViewMode.preview) MdToolbar(controller: _c),
-            Expanded(
-              child: switch (mode) {
-                MdViewMode.edit => editor,
-                MdViewMode.preview => preview,
-                MdViewMode.split => Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: editor),
-                    VerticalDivider(width: 1, color: th.c(MdColor.border)),
-                    Expanded(child: preview),
-                  ],
-                ),
-              },
-            ),
-            MdStatusBar(controller: _c),
-          ],
+        body: SafeArea(
+          top: false, // the AppBar already handles the top
+          child: Column(
+            children: [
+              if (mode != MdViewMode.preview) MdToolbar(controller: _c),
+              Expanded(
+                child: switch (mode) {
+                  MdViewMode.edit => editor,
+                  MdViewMode.preview => preview,
+                  MdViewMode.split => Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: editor),
+                      VerticalDivider(width: 1, color: th.c(MdColor.border)),
+                      Expanded(child: preview),
+                    ],
+                  ),
+                },
+              ),
+              MdStatusBar(controller: _c),
+            ],
+          ),
         ),
       ),
     );

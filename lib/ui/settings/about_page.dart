@@ -109,7 +109,12 @@ class _AboutPageState extends State<AboutPage> {
             slivers: [
               const SliverAppBar.large(title: Text('About')),
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  0,
+                  16,
+                  32 + MediaQuery.viewPaddingOf(context).bottom,
+                ),
                 sliver: SliverList.list(
                   children: [
                     for (final (i, s) in sections.indexed)

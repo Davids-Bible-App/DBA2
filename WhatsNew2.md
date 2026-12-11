@@ -2,9 +2,11 @@
 
 ### :BuildNo-0051
 
-##### ???:
+##### App:
 
-- ???
+- Large screens: sidebars open to a max of 500px now.
+- Now contains OTA Updater, so after this update, future Android updates will be done within the App itself.
+- From API35+ Extra Safe-Padding is needed on certain widgets now, to stop your app from going under the Navigation Bars, on Android. Tested working on API 35 - 37.
 
 ### :BuildNo-0050
 

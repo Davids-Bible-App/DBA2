@@ -357,6 +357,7 @@ Future<void> showCrossRefSheet(
     context: context,
     positions: .two(min: 0.5, max: 0.9, starting: 0.5),
     sheetKey: 'crossRef',
+    resizeContent: true, // list viewport matches the visible sheet
     builder: (_) => CrossRefSheet(bible: bible, split: split, initial: lookup),
   );
 }
@@ -616,6 +617,13 @@ class _CrossRefSheetState extends State<CrossRefSheet> {
                   );
                 },
               ),
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height:
+                    View.of(context).viewPadding.bottom /
+                    View.of(context).devicePixelRatio,
+              ),
+            ),
           ],
         );
       },
