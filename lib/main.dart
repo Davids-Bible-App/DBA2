@@ -26,6 +26,7 @@ import 'package:dba2/main/addons/addon_store.dart';
 import 'package:dba2/components/streak/streak_controller.dart';
 import 'package:dba2/components/markdown_editor/md_controller.dart';
 import 'package:dba2/components/markdown_editor/md_profile_storage.dart';
+import 'package:dba2/storage/perf_settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -79,6 +80,9 @@ Future<void> main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider<AiPrefs>(create: (_) => AiPrefs(prefs)),
+        ChangeNotifierProvider<PerfSettings>(
+          create: (_) => PerfSettings(prefs),
+        ),
         ChangeNotifierProvider<AddonController>.value(value: addons),
         ChangeNotifierProvider<StreakController>(
           lazy: false,

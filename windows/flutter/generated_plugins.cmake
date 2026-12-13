@@ -7,6 +7,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   just_audio_windows_plus
   media_kit_libs_windows_audio
   pasteboard
+  permission_handler_windows
   screen_retriever_windows
   url_launcher_windows
   window_manager

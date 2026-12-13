@@ -199,6 +199,7 @@ class SidebarRevealState extends State<SidebarReveal>
   Widget _buildLayers(BuildContext context, BoxConstraints constraints) {
     _openWidth = math.min(constraints.maxWidth * widget.openFraction, 500);
     final isWindows = defaultTargetPlatform == TargetPlatform.windows;
+
     return ColoredBox(
       color: isWindows ? Colors.black : Colors.transparent,
       child: AnimatedBuilder(
@@ -206,108 +207,73 @@ class SidebarRevealState extends State<SidebarReveal>
         builder: (context, _) {
           final p = _controller.value; // 0..1
           final dir = _dir(_side);
-          final appOffset = p * _openWidth * dir;
           final isOpen = p > 0.01;
-
-          // Parallax: sidebars travel at sidebarSpeedFactor of the app's speed
-          // and end flush at 0 when fully open.
-          final slack = (1 - p) * _openWidth * widget.sidebarSpeedFactor;
-          final leftOffset = -slack;
-          final rightOffset = slack;
-
-          final sidebarOpacity = widget.fadeIn
-              ? (widget.fadeStartOpacity +
-                        (widget.fadeEndOpacity - widget.fadeStartOpacity) * p)
-                    .clamp(0.0, 1.0)
-              : 1.0;
-
-          final showLeft = _side == SidebarSide.left && p > 0;
-          final showRight = _side == SidebarSide.right && p > 0;
+          const shadowWidth = 18.0;
 
           return Stack(
             children: [
               if (widget.leftSidebar != null)
-                Positioned(
-                  key: const ValueKey('left-sidebar'),
-                  left: 0,
-                  top: 0,
-                  bottom: 0,
-                  width: _openWidth, // only the revealed area
-                  child: TickerMode(
-                    enabled: showLeft,
-                    child: Offstage(
-                      offstage: !showLeft,
-                      child: Transform.translate(
-                        offset: Offset(leftOffset, 0),
-                        child: Opacity(
-                          opacity: sidebarOpacity,
-                          child: widget.leftSidebar,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                _sidebar(SidebarSide.left, widget.leftSidebar!, p),
               if (widget.rightSidebar != null)
-                Positioned(
-                  key: const ValueKey('right-sidebar'),
-                  right: 0,
-                  top: 0,
-                  bottom: 0,
-                  width: _openWidth, // only the revealed area
-                  child: Offstage(
-                    offstage: !showRight,
-                    child: Transform.translate(
-                      offset: Offset(rightOffset, 0),
-                      child: Opacity(
-                        opacity: sidebarOpacity,
-                        child: widget.rightSidebar,
-                      ),
-                    ),
-                  ),
-                ),
+                _sidebar(SidebarSide.right, widget.rightSidebar!, p),
 
               Transform.translate(
-                offset: Offset(appOffset, 0),
+                offset: Offset(p * _openWidth * dir, 0),
                 child: RepaintBoundary(
                   child: SizedBox(
                     width: constraints.maxWidth,
                     height: constraints.maxHeight,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        boxShadow: isOpen
-                            ? [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.5),
-                                  blurRadius: 16,
-                                  spreadRadius: 2,
-                                  offset: Offset(-4 * dir, 0),
-                                ),
-                              ]
-                            : const [],
-                      ),
-                      child: Stack(
-                        children: [
-                          Positioned.fill(
-                            child: AbsorbPointer(
-                              absorbing: isOpen,
-                              child: widget.child,
+                    child: Stack(
+                      clipBehavior: Clip.none, // lets the shadow sit outside
+                      children: [
+                        Positioned.fill(
+                          child: AbsorbPointer(
+                            absorbing: isOpen,
+                            child: widget.child,
+                          ),
+                        ),
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            ignoring: !isOpen,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.translucent,
+                              onTap: close,
                             ),
                           ),
-                          Positioned.fill(
-                            child: IgnorePointer(
-                              ignoring: !isOpen,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.translucent,
-                                onTap: close,
+                        ),
+                        if (widget.leftSidebar != null)
+                          _edgeStrip(SidebarSide.left),
+                        if (widget.rightSidebar != null)
+                          _edgeStrip(SidebarSide.right),
+
+                        // Cheap replacement for the blurred BoxShadow.
+                        Positioned(
+                          key: const ValueKey('edge-shadow'),
+                          top: 0,
+                          bottom: 0,
+                          left: dir > 0 ? -shadowWidth : null,
+                          right: dir < 0 ? -shadowWidth : null,
+                          width: shadowWidth,
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: dir > 0
+                                      ? Alignment.centerLeft
+                                      : Alignment.centerRight,
+                                  end: dir > 0
+                                      ? Alignment.centerRight
+                                      : Alignment.centerLeft,
+                                  colors: const [
+                                    Color(0x00000000),
+                                    Color(0x80000000),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                          if (widget.leftSidebar != null)
-                            _edgeStrip(SidebarSide.left),
-                          if (widget.rightSidebar != null)
-                            _edgeStrip(SidebarSide.right),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -315,6 +281,50 @@ class SidebarRevealState extends State<SidebarReveal>
             ],
           );
         },
+      ),
+    );
+  }
+
+  Widget _sidebar(SidebarSide side, Widget content, double p) {
+    final isLeft = side == SidebarSide.left;
+    final show = _side == side && p > 0;
+
+    // Parallax: the sidebar travels slower than the app.
+    final slack = (1 - p) * _openWidth * widget.sidebarSpeedFactor;
+
+    final opacity = widget.fadeIn
+        ? (widget.fadeStartOpacity +
+                  (widget.fadeEndOpacity - widget.fadeStartOpacity) * p)
+              .clamp(0.0, 1.0)
+        : 1.0;
+
+    return Positioned(
+      key: ValueKey(isLeft ? 'left-sidebar' : 'right-sidebar'),
+      left: isLeft ? 0 : null,
+      right: isLeft ? null : 0,
+      top: 0,
+      bottom: 0,
+      width: _openWidth,
+      child: TickerMode(
+        enabled: isLeft ? show : true, // same behaviour as before
+        child: Offstage(
+          offstage: !show,
+          child: Transform.translate(
+            offset: Offset(isLeft ? -slack : slack, 0),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                RepaintBoundary(child: content),
+                // Fade effect without the Opacity widget.
+                IgnorePointer(
+                  child: ColoredBox(
+                    color: Colors.black.withValues(alpha: 1 - opacity),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

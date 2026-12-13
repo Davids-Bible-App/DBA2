@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:async';
 
+import 'package:dba2/storage/perf_settings.dart';
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;
 
@@ -25,6 +26,9 @@ const bool kAnimateVotdImage = true;
 
 /// Always-running strip under the banner.
 const bool kShowVotdAnimation = false;
+
+// Show/Hide Image for stutter tests.
+const bool kShowVotdImage = true;
 
 // Ken Burns banner controls. Pan offsets are fractions of the image size:
 // Offset(-0.05, 0.03) moves 5% left and 3% down. Zoom 1.25 is 25% larger.
@@ -418,19 +422,19 @@ class _SbButton extends StatelessWidget {
                   isDark
                       ? BoxShadow(
                           color: Colors.black54,
-                          blurRadius: 10,
+                          blurRadius: context.blur(10),
                           offset: const Offset(8, 0),
                           inset: true,
                         )
                       : BoxShadow(
                           color: Colors.black26,
-                          blurRadius: 5,
+                          blurRadius: context.blur(5),
                           offset: const Offset(4, 4),
                           inset: true,
                         ),
                   BoxShadow(
                     color: Colors.black26,
-                    blurRadius: 5,
+                    blurRadius: context.blur(5),
                     offset: const Offset(0, -4),
                     inset: true,
                   ),
@@ -457,7 +461,7 @@ class _SbButton extends StatelessWidget {
                 shadows: [
                   Shadow(
                     color: context.colorScheme.shadow,
-                    blurRadius: 2,
+                    blurRadius: context.blur(2),
                     offset: Offset(1, 1),
                   ),
                 ],
@@ -554,6 +558,22 @@ class _VotdBannerState extends State<_VotdBanner>
   @override
   Widget build(BuildContext context) {
     final votd = context.watch<VotdController>();
+
+    // final votdStyle = _votdStyle.copyWith(
+    //   shadows: [
+    //     for (final s in _votdStyle.shadows!)
+    //       Shadow(
+    //         color: s.color,
+    //         offset: s.offset,
+    //         blurRadius: context.blur(s.blurRadius),
+    //       ),
+    //   ],
+    // );
+    // if (!context.lite) const SomeFancyEffect(),
+    final votdStyle = context.lite
+        ? _votdStyle.copyWith(shadows: const []) // no shadows
+        : _votdStyle; // normal
+
     const fallback = DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -564,14 +584,17 @@ class _VotdBannerState extends State<_VotdBanner>
       ),
     );
 
-    final image = Image.asset(
-      'assets/images/votd.webp',
-      fit: BoxFit.cover,
-      alignment: kVotdImageAlignment,
-      filterQuality: FilterQuality.medium,
-      opacity: AlwaysStoppedAnimation(kVotdImageOpacity),
-      errorBuilder: (_, _, _) => fallback,
-    );
+    final image = kShowVotdImage
+        ? Image.asset(
+            'assets/images/votd.webp',
+            cacheWidth: 1000, // decode no wider than this
+            fit: BoxFit.cover,
+            alignment: kVotdImageAlignment,
+            filterQuality: FilterQuality.medium,
+            opacity: AlwaysStoppedAnimation(kVotdImageOpacity),
+            errorBuilder: (_, _, _) => fallback,
+          )
+        : fallback;
     final isAndroid = defaultTargetPlatform == TargetPlatform.android;
 
     const double kVotdImageMaxWidth =
@@ -664,13 +687,13 @@ class _VotdBannerState extends State<_VotdBanner>
                                     textAlign: TextAlign.center,
                                     maxLines: 4,
                                     overflow: TextOverflow.ellipsis,
-                                    style: _votdStyle,
+                                    style: votdStyle,
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
                                     votd.reference,
                                     textAlign: TextAlign.center,
-                                    style: _votdStyle.copyWith(fontSize: 15),
+                                    style: votdStyle.copyWith(fontSize: 15),
                                   ),
                                 ],
                               ),

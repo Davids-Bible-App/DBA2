@@ -1,5 +1,19 @@
 ## David's bible App DBA2.v.2.0.6 Android Only (Built in Google Flutter, Not a Ported Web Browser)
 
+### :BuildNo-0052
+
+##### App (For Cheaper Android Models like Samsung FE and A Series):
+
+- Further optomizations to the Sidebar Reveal Widget:
+- - A black overlay that fades, instead of using opacity.
+- - Adding a RepaintBoundary on the sidebars.
+- - Changing the sidebar BoxShadow, to a gradient strip.
+- - Added an optomise switch in settings/appearance to remove blurRadius from all text in VOTD and buttons.
+
+##### App (Windows Only):
+
+- Some stutter noticed, Temp fix going back to Skia from Impeller Graphical Drivers.
+
 ### :BuildNo-0051
 
 ##### App:
