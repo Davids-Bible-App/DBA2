@@ -48,6 +48,10 @@ class BibleSearchController extends ChangeNotifier {
   String? flashMessage; // "Verses copied…" flashes for 3s
   List<String> history = [];
 
+  bool matchAll = false; // false = Any word, true = All words
+  List<String> hlPatterns =
+      const []; // Dart highlight patterns (quoted searches)
+
   // Remembered between sheet openings.
   double scrollOffset = 0;
   int resultsEpoch = 0; // bumps whenever a NEW result set arrives
@@ -125,6 +129,12 @@ class BibleSearchController extends ChangeNotifier {
     if (input.text.trim().isNotEmpty && hits.isNotEmpty) search();
   }
 
+  void setMatchAll(bool v) {
+    matchAll = v;
+    _notify();
+    if (input.text.trim().isNotEmpty && hits.isNotEmpty) search();
+  }
+
   void setPerPage(int n) {
     perPage = n;
     _notify();
@@ -151,23 +161,28 @@ class BibleSearchController extends ChangeNotifier {
       final path = (await store.fileFor(bible.translationId)).path;
 
       SearchPage? result;
-      if (looksLikeReference(q)) {
+      // CHANGED: a query with quotes is never a reference.
+      if (!containsQuote(q) && looksLikeReference(q)) {
         final ranges = parseReference(q, bible.books);
         if (ranges.isNotEmpty) {
-          final r = await runReferenceSearch(path, ranges);
-          if (r.hits.isNotEmpty) result = r;
+          final res = await runReferenceSearch(path, ranges);
+          if (res.hits.isNotEmpty) result = res;
         }
       }
       String? countKey;
+      var hl = const <String>[]; // NEW
       if (result == null) {
-        final fts = prepareFtsQuery(q);
-        if (fts.isEmpty) {
+        final kw = prepareKeywordQuery(q, matchAll: matchAll);
+        hl = kw.highlights;
+        if (kw.isEmpty) {
           result = const SearchPage([], 0);
         } else {
-          countKey = '${bible.translationId}|$fts|$scope';
+          countKey =
+              '${bible.translationId}|${kw.fts}|${kw.patterns.join('~')}|$scope';
           result = await runKeywordSearch(
             dbPath: path,
-            ftsQuery: fts,
+            ftsQuery: kw.fts,
+            patterns: kw.patterns,
             scope: scope,
             page: page,
             perPage: perPage,
@@ -178,7 +193,7 @@ class BibleSearchController extends ChangeNotifier {
       }
       if (token != _token) return;
       _countKey = result.isReference ? null : countKey;
-
+      hlPatterns = hl;
       hits = result.hits;
       total = result.total;
       isReference = result.isReference;

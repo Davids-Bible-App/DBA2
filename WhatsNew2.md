@@ -1,11 +1,22 @@
-## David's bible App DBA2.v.2.0.6 Android Only (Built in Google Flutter, Not a Ported Web Browser)
+## David's bible App DBA2.v.2.0.7 Android Only (Built in Google Flutter, Not a Ported Web Browser)
+
+### :BuildNo-0053
+
+##### Search:
+
+- Put a word in double quotes to find that exact word only. `"sea"` finds "sea" but not "season" or "search".
+- Quotes also work around a phrase, e.g. `"sea of galilee"`.
+- Mix quoted and unquoted words. `love "neighbour"` finds verses with the exact word "neighbour" and anything containing "love".
+- New **Match: Any / All** option. **Any** finds verses with at least one of your words. **All** finds only verses that contain every word. Words in quotes are always required.
+- Highlighting is more accurate for quoted searches. `"sea"` no longer highlights the "sea" inside "diseases".
+- Search options (Scope, Highlight, Match) now show their labels above the buttons on narrow screens.
 
 ### :BuildNo-0052
 
 ##### App (For Cheaper Android Models like Samsung FE and A Series):
 
 - Further optomizations to the Sidebar Reveal Widget:
-- - A black overlay that fades, instead of using opacity.
+- - A black overlay that fades, instead of using opacity on all content in sidebar.
 - - Adding a RepaintBoundary on the sidebars.
 - - Changing the sidebar BoxShadow, to a gradient strip.
 - - Added an optomise switch in settings/appearance to remove blurRadius from all text in VOTD and buttons.

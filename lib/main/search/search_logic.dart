@@ -82,6 +82,41 @@ List<TextSeg> parseSegments(String raw) {
   return out;
 }
 
+/// Highlights in Dart (used for quoted searches), so "sea" does not mark
+/// the "sea" inside "diseases". Overlapping matches are merged.
+List<TextSeg> highlightSegments(String raw, List<String> patterns) {
+  final text = stripTags(raw);
+  final spans = <(int, int)>[];
+  for (final p in patterns) {
+    final re = RegExp(p, unicode: true, caseSensitive: false);
+    for (final m in re.allMatches(text)) {
+      if (m.end > m.start) spans.add((m.start, m.end));
+    }
+  }
+  spans.sort((a, b) => a.$1.compareTo(b.$1));
+
+  final merged = <(int, int)>[];
+  for (final s in spans) {
+    if (merged.isNotEmpty && s.$1 <= merged.last.$2) {
+      if (s.$2 > merged.last.$2) {
+        merged[merged.length - 1] = (merged.last.$1, s.$2);
+      }
+    } else {
+      merged.add(s);
+    }
+  }
+
+  final out = <TextSeg>[];
+  var pos = 0;
+  for (final s in merged) {
+    if (s.$1 > pos) out.add((text: text.substring(pos, s.$1), marked: false));
+    out.add((text: text.substring(s.$1, s.$2), marked: true));
+    pos = s.$2;
+  }
+  if (pos < text.length) out.add((text: text.substring(pos), marked: false));
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // QUERY PREPARATION (ports of looks_like_reference / prepare_fts5_fuzzy_query)
 // ---------------------------------------------------------------------------
@@ -104,6 +139,86 @@ String prepareFtsQuery(String input) {
   final phrase = terms.join(' ');
   final ors = terms.map((t) => '$t*').join(' OR ');
   return '"$phrase" OR ($ors)';
+}
+
+// ---------------------------------------------------------------------------
+// QUOTED (WHOLE-WORD) SEARCH + REFINE
+// ---------------------------------------------------------------------------
+
+class KeywordQuery {
+  const KeywordQuery(this.fts, this.patterns, [this.highlights = const []]);
+
+  /// The string given to FTS5 MATCH.
+  final String fts;
+
+  /// Regex sources every verse must match (whole-word checks).
+  final List<String> patterns;
+
+  /// Regex sources to highlight in Dart. Empty = use FTS <mark> tags.
+  final List<String> highlights;
+
+  bool get isEmpty => fts.isEmpty;
+}
+
+// Phone keyboards often type curly quotes, so treat them all as ".
+final _quoteChars = RegExp('["“”„«»]');
+final _quotedRe = RegExp(r'"([^"]*)"');
+final _junkRe = RegExp(r'[^\p{L}\p{N}\s]', unicode: true);
+const _wc = r'\p{L}\p{N}'; // "word character": any letter or digit
+
+bool containsQuote(String s) => s.contains(_quoteChars);
+
+List<String> _words(String s) => s
+    .replaceAll(_junkRe, ' ')
+    .split(RegExp(r'\s+'))
+    .where((w) => w.isNotEmpty)
+    .toList();
+
+/// Splits one text box into FTS pieces (all ANDed) and whole-word patterns.
+/// FTS trigram can't index words under 3 letters, so those are left out of
+/// the FTS part; the whole-word pattern still enforces them.
+({List<String> fts, List<String> patterns, List<String> loose}) _andParts(
+  String input,
+) {
+  final text = input.replaceAll(_quoteChars, '"');
+  final fts = <String>[];
+  final patterns = <String>[];
+  final loose = <String>[]; // unquoted words
+
+  for (final m in _quotedRe.allMatches(text)) {
+    final words = _words(m.group(1)!);
+    if (words.isEmpty) continue;
+    for (final w in words) {
+      if (w.length >= 3) fts.add('"$w"');
+    }
+    patterns.add('(?<![$_wc])${words.join('[^$_wc]+')}(?![$_wc])');
+  }
+
+  for (final w in _words(text.replaceAll(_quotedRe, ' '))) {
+    loose.add(w);
+    if (w.length >= 3) fts.add('"$w"');
+  }
+  return (fts: fts, patterns: patterns, loose: loose);
+}
+
+/// Quotes -> every term required (whole-word for quoted ones).
+/// No quotes -> loose OR, unless [matchAll] is on.
+KeywordQuery prepareKeywordQuery(String input, {bool matchAll = false}) {
+  final p = _andParts(input);
+  final quoted = p.patterns.isNotEmpty;
+
+  final fts = (quoted || matchAll)
+      ? p.fts.join(' AND ')
+      : prepareFtsQuery(input);
+  if (fts.isEmpty) return const KeywordQuery('', []);
+
+  return KeywordQuery(
+    fts,
+    p.patterns,
+    quoted
+        ? [...p.patterns, for (final w in p.loose) RegExp.escape(w)]
+        : const [],
+  );
 }
 
 /// Looks up parsed ranges. By default repeated verses are kept (in typed order);
@@ -283,12 +398,13 @@ void _parseSegment(String seg, BibleBook book, _Ctx ctx, List<RefRange> out) {
 Future<SearchPage> runKeywordSearch({
   required String dbPath,
   required String ftsQuery,
+  required List<String> patterns,
   required String? scope,
   required int page,
   required int perPage,
-  int? knownTotal, // NEW: pass the old total to skip the slow COUNT
+  int? knownTotal,
 }) => Isolate.run(
-  () => _keyword(dbPath, ftsQuery, scope, page, perPage, knownTotal),
+  () => _keyword(dbPath, ftsQuery, patterns, scope, page, perPage, knownTotal),
 );
 
 /// Looks up parsed ranges. By default repeated verses are kept (in typed order);
@@ -302,6 +418,7 @@ Future<SearchPage> runReferenceSearch(
 SearchPage _keyword(
   String dbPath,
   String ftsQuery,
+  List<String> patterns,
   String? scope,
   int page,
   int perPage,
@@ -315,18 +432,38 @@ SearchPage _keyword(
       _ => '',
     };
 
-    // COUNT is only run when we don't already know the total.
+    // Whole-word check, registered as an SQL function.
+    var exactFilter = '';
+    if (patterns.isNotEmpty) {
+      final regs = [
+        for (final p in patterns)
+          RegExp(p, unicode: true, caseSensitive: false),
+      ];
+      db.createFunction(
+        functionName: 'word_ok',
+        argumentCount: const sql.AllowedArgumentCount(1),
+        deterministic: true,
+        function: (args) {
+          final text = stripTags((args[0] ?? '').toString());
+          for (final r in regs) {
+            if (!r.hasMatch(text)) return 0;
+          }
+          return 1;
+        },
+      );
+      exactFilter = 'AND word_ok(cv.text) = 1';
+    }
+
     final int total;
     if (knownTotal != null) {
       total = knownTotal;
     } else {
-      // Without an OT/NT filter the Book table isn't needed, so skip the join.
-      final countSql = scopeFilter.isEmpty
+      final countSql = (scopeFilter.isEmpty && exactFilter.isEmpty)
           ? 'SELECT COUNT(*) FROM chapterVerse_fts WHERE text MATCH ?'
           : 'SELECT COUNT(*) FROM chapterVerse cv '
                 'JOIN chapterVerse_fts fts ON cv.rowid = fts.rowid '
                 'JOIN Book b ON cv.bookId = b.id '
-                'WHERE fts.text MATCH ? $scopeFilter';
+                'WHERE fts.text MATCH ? $scopeFilter $exactFilter';
       total = db.select(countSql, [ftsQuery]).first.columnAt(0) as int;
     }
 
@@ -338,7 +475,7 @@ SearchPage _keyword(
       'FROM chapterVerse cv '
       'JOIN chapterVerse_fts fts ON cv.rowid = fts.rowid '
       'JOIN Book b ON cv.bookId = b.id '
-      'WHERE fts.text MATCH ? $scopeFilter '
+      'WHERE fts.text MATCH ? $scopeFilter $exactFilter '
       'ORDER BY score ASC, b."order" ASC, cv.chapterNumber ASC, cv.number ASC '
       'LIMIT $perPage OFFSET $offset',
       [ftsQuery],

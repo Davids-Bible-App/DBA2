@@ -39,7 +39,8 @@ const double _kStackLabelsBelow = 500;
 /// true = labels always sit beside their buttons (never stacked), even on
 /// small screens. Set to false to bring back the width-based stacking,
 /// e.g. if a third button group is added later.
-const bool _kForceInlineLabels = true;
+const bool _kForceInlineLabels = false;
+
 const String _kSearchKey = 'search';
 
 /// Fingers must spread to this multiple of their starting distance to open
@@ -284,7 +285,7 @@ class _SearchSheetState extends State<SearchSheet> {
   }
 
   Widget _body(ThemeData theme, SearchRefTheme t) {
-    // New result set arrived -> start at the top.
+    // Result set arrived -> start at the top.
     if (_lastEpoch != _c.resultsEpoch) {
       _lastEpoch = _c.resultsEpoch;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -397,6 +398,20 @@ class _SearchSheetState extends State<SearchSheet> {
               ),
               stacked,
             ),
+            group(
+              'Match:',
+              SegmentedButton<bool>(
+                style: segStyle,
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Any')),
+                  ButtonSegment(value: true, label: Text('All')),
+                ],
+                selected: {_c.matchAll},
+                onSelectionChanged: (s) => _c.setMatchAll(s.first),
+              ),
+              stacked,
+            ),
           ],
         );
       },
@@ -415,7 +430,7 @@ class _SearchSheetState extends State<SearchSheet> {
       onSubmitted: (_) => _run(),
       onTapOutside: (_) => _focus.unfocus(),
       decoration: InputDecoration(
-        hintText: 'e.g. John1:, jhn.1:1,3,4,2-5, jn2-4,5:2,1:1',
+        hintText: '[Refs] Jn1:, jhn.1:4,1,2-5, jn2-4,5:2,1:1, [Words] "sea" of galilee',
         hintStyle: TextStyle(color: t.mutedText, fontSize: 13),
         filled: true,
         fillColor: t.inputFill,
@@ -463,6 +478,11 @@ class _SearchSheetState extends State<SearchSheet> {
       children: [
         if (_c.error != null)
           Text(_c.error!, style: small?.copyWith(color: t.noResultsColor)),
+        if (_c.noResults && !_focus.hasFocus)
+          Text(
+            'Sorry, no results found',
+            style: small?.copyWith(color: t.noResultsColor),
+          ),
         if (_c.total > 0) Text('Total Results: | ${_c.total} |', style: small),
         if (_c.flashMessage != null)
           Text(
@@ -625,6 +645,7 @@ class _SearchSheetState extends State<SearchSheet> {
               final hit = _c.hits[i];
               return _ResultTile(
                 hit: hit,
+                patterns: _c.hlPatterns,
                 label:
                     '${_c.bookName(hit.bookId)} ${hit.chapter}:${hit.verse} '
                     '(${_c.bible.edition})',
@@ -703,6 +724,7 @@ class _ResultTile extends StatefulWidget {
     required this.highlightOn,
     required this.onTap,
     required this.onGo,
+    required this.patterns,
   });
 
   final SearchHit hit;
@@ -711,6 +733,7 @@ class _ResultTile extends StatefulWidget {
   final bool highlightOn;
   final VoidCallback onTap;
   final VoidCallback onGo;
+  final List<String> patterns;
 
   @override
   State<_ResultTile> createState() => _ResultTileState();
@@ -718,13 +741,18 @@ class _ResultTile extends StatefulWidget {
 
 class _ResultTileState extends State<_ResultTile> {
   // Parsed once, and again only if the verse text changes.
-  late var _segments = parseSegments(widget.hit.text);
+  List<TextSeg> _parse() => widget.patterns.isEmpty
+      ? parseSegments(widget.hit.text)
+      : highlightSegments(widget.hit.text, widget.patterns);
+
+  late var _segments = _parse();
 
   @override
   void didUpdateWidget(_ResultTile old) {
     super.didUpdateWidget(old);
-    if (old.hit.text != widget.hit.text) {
-      _segments = parseSegments(widget.hit.text);
+    if (old.hit.text != widget.hit.text ||
+        !identical(old.patterns, widget.patterns)) {
+      _segments = _parse();
     }
   }
 
