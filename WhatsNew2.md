@@ -1,5 +1,23 @@
 ## David's bible App DBA2.v.2.0.7 Android Only (Built in Google Flutter, Not a Ported Web Browser)
 
+### :BuildNo-0054
+
+##### App:
+
+- Removed an optomise switch in settings/appearance, Wasn't needed.
+
+##### Search:
+
+- Put a word in double quotes to find that exact word only. `"sea"` finds "sea", but not "disease", "sealed", "search" or "season".
+- Quotes also work around a phrase, e.g. `"sea of galilee"` finds those words together, in that order.
+- Quoted words are now optional in **Any** mode, just like other words. This is useful when a translation might not use the word you expect.
+- New `!` makes a word mandatory, even in **Any** mode. `!sea,` or `!"sea"` or `"!sea"`.
+- Mix them freely. `"!sea" !Jesus galilee` requires the exact word "sea" and the word "Jesus", and "galilee" is optional.
+- New **Match: Any / All** option. **Any** finds verses with at least one of your words (plus any `!` words). **All** finds only verses that contain every word.
+- Words of 1-2 letters can't be searched on their own. They are skipped when optional, but still enforced when quoted alongside a longer word.
+- New **?** help icon inside the search box. Tap it (or hover on desktop) for a quick guide to the search syntax and Bible references.
+- Changing **Scope** or **Match** re-runs your last search automatically, even when the previous search found nothing.
+
 ### :BuildNo-0053
 
 ##### Search:

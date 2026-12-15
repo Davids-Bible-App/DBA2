@@ -142,31 +142,62 @@ String prepareFtsQuery(String input) {
 }
 
 // ---------------------------------------------------------------------------
-// QUOTED (WHOLE-WORD) SEARCH + REFINE
+// QUOTED (WHOLE-WORD) SEARCH + MANDATORY (!) WORDS
+//
+//   word        loose match, optional in Any / required in All
+//   "word"      whole word only (never inside another word)
+//   !word       mandatory (loose)
+//   !"word"     mandatory + whole word   ("!word" inside quotes works too)
+//   "a b c"     phrase: whole words, next to each other
 // ---------------------------------------------------------------------------
 
 class KeywordQuery {
-  const KeywordQuery(this.fts, this.patterns, [this.highlights = const []]);
+  const KeywordQuery(
+    this.fts, {
+    this.must = const [],
+    this.optional = const [],
+    this.requireAllOptional = false,
+    this.highlights = const [],
+  });
 
   /// The string given to FTS5 MATCH.
   final String fts;
 
-  /// Regex sources every verse must match (whole-word checks).
-  final List<String> patterns;
+  /// Regex sources that EVERY verse must match.
+  final List<String> must;
+
+  /// Regex sources for the non-mandatory words.
+  final List<String> optional;
+
+  /// true = every optional pattern must match too (the "All" button).
+  final bool requireAllOptional;
 
   /// Regex sources to highlight in Dart. Empty = use FTS <mark> tags.
   final List<String> highlights;
 
   bool get isEmpty => fts.isEmpty;
+  bool get hasFilter => must.isNotEmpty || optional.isNotEmpty;
+
+  /// Identifies "the same search" (used to reuse the result total).
+  String get signature =>
+      '$fts|${must.join('~')}|${optional.join('~')}|$requireAllOptional';
 }
 
 // Phone keyboards often type curly quotes, so treat them all as ".
 final _quoteChars = RegExp('["“”„«»]');
-final _quotedRe = RegExp(r'"([^"]*)"');
 final _junkRe = RegExp(r'[^\p{L}\p{N}\s]', unicode: true);
 const _wc = r'\p{L}\p{N}'; // "word character": any letter or digit
 
+// Matches either  !"..."  /  "!..."  /  "..."   or a loose  !word  /  word
+//   group 1 = ! before the quote     group 2 = ! inside the quote
+//   group 3 = quoted text            group 4 = ! before a loose word
+//   group 5 = the loose word
+final _tokenRe = RegExp(r'(!?)"(!?)([^"]*)"|(!?)([^\s"]+)');
+
 bool containsQuote(String s) => s.contains(_quoteChars);
+
+/// True when the text uses quotes or ! (so it can't be a Bible reference).
+bool hasSearchOperators(String s) => containsQuote(s) || s.contains('!');
 
 List<String> _words(String s) => s
     .replaceAll(_junkRe, ' ')
@@ -174,50 +205,94 @@ List<String> _words(String s) => s
     .where((w) => w.isNotEmpty)
     .toList();
 
-/// Splits one text box into FTS pieces (all ANDed) and whole-word patterns.
-/// FTS trigram can't index words under 3 letters, so those are left out of
-/// the FTS part; the whole-word pattern still enforces them.
-({List<String> fts, List<String> patterns, List<String> loose}) _andParts(
-  String input,
-) {
-  final text = input.replaceAll(_quoteChars, '"');
-  final fts = <String>[];
-  final patterns = <String>[];
-  final loose = <String>[]; // unquoted words
+/// One searchable thing: a loose word, a whole word, or a whole-word phrase.
+class _Term {
+  const _Term(this.words, {required this.whole, required this.must});
+  final List<String> words;
+  final bool whole;
+  final bool must;
 
-  for (final m in _quotedRe.allMatches(text)) {
-    final words = _words(m.group(1)!);
-    if (words.isEmpty) continue;
-    for (final w in words) {
-      if (w.length >= 3) fts.add('"$w"');
-    }
-    patterns.add('(?<![$_wc])${words.join('[^$_wc]+')}(?![$_wc])');
+  /// FTS trigram can't index words under 3 letters, so those are left out
+  /// of the FTS part (the regex pattern still enforces them).
+  List<String> get _ftsWords => words.where((w) => w.length >= 3).toList();
+
+  bool get hasFts => _ftsWords.isNotEmpty;
+
+  String get fts {
+    final w = [for (final x in _ftsWords) '"$x"'];
+    return w.length == 1 ? w.first : '(${w.join(' AND ')})';
   }
 
-  for (final w in _words(text.replaceAll(_quotedRe, ' '))) {
-    loose.add(w);
-    if (w.length >= 3) fts.add('"$w"');
-  }
-  return (fts: fts, patterns: patterns, loose: loose);
+  String get pattern => whole
+      ? '(?<![$_wc])${words.join('[^$_wc]+')}(?![$_wc])'
+      : RegExp.escape(words.first);
 }
 
-/// Quotes -> every term required (whole-word for quoted ones).
-/// No quotes -> loose OR, unless [matchAll] is on.
-KeywordQuery prepareKeywordQuery(String input, {bool matchAll = false}) {
-  final p = _andParts(input);
-  final quoted = p.patterns.isNotEmpty;
+List<_Term> _parseTerms(String input) {
+  final text = input.replaceAll(_quoteChars, '"');
+  final terms = <_Term>[];
+  for (final m in _tokenRe.allMatches(text)) {
+    if (m.group(3) != null) {
+      // quoted
+      final words = _words(m.group(3)!);
+      if (words.isEmpty) continue;
+      final must = m.group(1)!.isNotEmpty || m.group(2)!.isNotEmpty;
+      terms.add(_Term(words, whole: true, must: must));
+    } else {
+      // loose word(s)
+      final must = m.group(4)!.isNotEmpty;
+      for (final w in _words(m.group(5)!)) {
+        terms.add(_Term([w], whole: false, must: must));
+      }
+    }
+  }
+  return terms;
+}
 
-  final fts = (quoted || matchAll)
-      ? p.fts.join(' AND ')
-      : prepareFtsQuery(input);
-  if (fts.isEmpty) return const KeywordQuery('', []);
+KeywordQuery prepareKeywordQuery(String input, {bool matchAll = false}) {
+  // No quotes and no ! : the original behaviour.
+  if (!hasSearchOperators(input)) {
+    final strong = _words(input).where((w) => w.length >= 3);
+    final fts = matchAll
+        ? strong.map((w) => '"$w"').join(' AND ')
+        : prepareFtsQuery(input);
+    return KeywordQuery(fts);
+  }
+
+  final terms = _parseTerms(input);
+  final must = terms.where((t) => t.must).toList();
+  // Optional words that can't be searched (under 3 letters) are skipped.
+  final opt = terms.where((t) => !t.must && t.hasFts).toList();
+
+  final mustFts = [
+    for (final t in must)
+      if (t.hasFts) t.fts,
+  ];
+  final optFts = [for (final t in opt) t.fts];
+
+  final String fts;
+  if (mustFts.isEmpty) {
+    fts = optFts.join(matchAll ? ' AND ' : ' OR ');
+  } else if (optFts.isEmpty) {
+    fts = mustFts.join(' AND ');
+  } else if (matchAll) {
+    fts = '${mustFts.join(' AND ')} AND ${optFts.join(' AND ')}';
+  } else {
+    // Mandatory words are repeated inside the OR group, so that group is
+    // always true; the extras are optional but still improve the ranking.
+    fts =
+        '(${mustFts.join(' AND ')}) AND (${[...mustFts, ...optFts].join(' OR ')})';
+  }
+  if (fts.isEmpty) return const KeywordQuery('');
 
   return KeywordQuery(
     fts,
-    p.patterns,
-    quoted
-        ? [...p.patterns, for (final w in p.loose) RegExp.escape(w)]
-        : const [],
+    must: [for (final t in must) t.pattern],
+    optional: [for (final t in opt) t.pattern],
+    requireAllOptional: matchAll,
+    highlights: [
+      for (final t in [...must, ...opt]) t.pattern,
+    ],
   );
 }
 
@@ -397,14 +472,13 @@ void _parseSegment(String seg, BibleBook book, _Ctx ctx, List<RefRange> out) {
 
 Future<SearchPage> runKeywordSearch({
   required String dbPath,
-  required String ftsQuery,
-  required List<String> patterns,
+  required KeywordQuery query,
   required String? scope,
   required int page,
   required int perPage,
   int? knownTotal,
 }) => Isolate.run(
-  () => _keyword(dbPath, ftsQuery, patterns, scope, page, perPage, knownTotal),
+  () => _keyword(dbPath, query, scope, page, perPage, knownTotal),
 );
 
 /// Looks up parsed ranges. By default repeated verses are kept (in typed order);
@@ -417,8 +491,7 @@ Future<SearchPage> runReferenceSearch(
 
 SearchPage _keyword(
   String dbPath,
-  String ftsQuery,
-  List<String> patterns,
+  KeywordQuery query,
   String? scope,
   int page,
   int perPage,
@@ -432,23 +505,39 @@ SearchPage _keyword(
       _ => '',
     };
 
-    // Whole-word check, registered as an SQL function.
+    // Whole-word / mandatory check, registered as an SQL function.
     var exactFilter = '';
-    if (patterns.isNotEmpty) {
-      final regs = [
-        for (final p in patterns)
-          RegExp(p, unicode: true, caseSensitive: false),
-      ];
+    if (query.hasFilter) {
+      RegExp mk(String p) => RegExp(p, unicode: true, caseSensitive: false);
+      final must = query.must.map(mk).toList();
+      final opt = query.optional.map(mk).toList();
+      final all = query.requireAllOptional;
+
       db.createFunction(
         functionName: 'word_ok',
         argumentCount: const sql.AllowedArgumentCount(1),
         deterministic: true,
         function: (args) {
           final text = stripTags((args[0] ?? '').toString());
-          for (final r in regs) {
+          // 1. every mandatory word must be there
+          for (final r in must) {
             if (!r.hasMatch(text)) return 0;
           }
-          return 1;
+          if (opt.isEmpty) return 1;
+          // 2. "All" mode: every other word too
+          if (all) {
+            for (final r in opt) {
+              if (!r.hasMatch(text)) return 0;
+            }
+            return 1;
+          }
+          // 3. "Any" mode: mandatory words are enough, otherwise at least
+          //    one of the other words must really match.
+          if (must.isNotEmpty) return 1;
+          for (final r in opt) {
+            if (r.hasMatch(text)) return 1;
+          }
+          return 0;
         },
       );
       exactFilter = 'AND word_ok(cv.text) = 1';
@@ -464,7 +553,7 @@ SearchPage _keyword(
                 'JOIN chapterVerse_fts fts ON cv.rowid = fts.rowid '
                 'JOIN Book b ON cv.bookId = b.id '
                 'WHERE fts.text MATCH ? $scopeFilter $exactFilter';
-      total = db.select(countSql, [ftsQuery]).first.columnAt(0) as int;
+      total = db.select(countSql, [query.fts]).first.columnAt(0) as int;
     }
 
     final offset = page * perPage;
@@ -478,7 +567,7 @@ SearchPage _keyword(
       'WHERE fts.text MATCH ? $scopeFilter $exactFilter '
       'ORDER BY score ASC, b."order" ASC, cv.chapterNumber ASC, cv.number ASC '
       'LIMIT $perPage OFFSET $offset',
-      [ftsQuery],
+      [query.fts],
     );
 
     final hits = [

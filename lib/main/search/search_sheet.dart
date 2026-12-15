@@ -336,12 +336,25 @@ class _SearchSheetState extends State<SearchSheet> {
       fontSize: 10,
     );
 
-    const segStyle = ButtonStyle(
-      visualDensity: VisualDensity(horizontal: -4, vertical: -4),
+    final cs = theme.colorScheme;
+
+    final segStyle = ButtonStyle(
+      visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      minimumSize: WidgetStatePropertyAll(Size(0, 26)),
-      padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8)),
-      textStyle: WidgetStatePropertyAll(TextStyle(fontSize: 11)),
+      minimumSize: const WidgetStatePropertyAll(Size(0, 26)),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 8),
+      ),
+      textStyle: const WidgetStatePropertyAll(TextStyle(fontSize: 12)),
+      backgroundColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? cs.onTertiaryContainer
+            : Colors.transparent,
+      ),
+      foregroundColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.selected) ? cs.onSurface : cs.onSurface,
+      ),
     );
 
     // One label + its buttons, side by side or stacked.
@@ -430,8 +443,9 @@ class _SearchSheetState extends State<SearchSheet> {
       onSubmitted: (_) => _run(),
       onTapOutside: (_) => _focus.unfocus(),
       decoration: InputDecoration(
-        hintText: '[Refs] Jn1:, jhn.1:4,1,2-5, jn2-4,5:2,1:1, [Words] "sea" of galilee',
+        hintText: '[Refs] jhn.1:4,1,2-5, jn2-4,5:2,1:1, Jn1:  [Words] "!sea" !Jesus galilee',
         hintStyle: TextStyle(color: t.mutedText, fontSize: 13),
+        prefixIcon: const _SearchHelp(),
         filled: true,
         fillColor: t.inputFill,
         contentPadding: const EdgeInsets.symmetric(
@@ -449,6 +463,24 @@ class _SearchSheetState extends State<SearchSheet> {
               : Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    TextFieldTapRegion(
+                      child: ExcludeFocus(
+                        child: Visibility(
+                          visible: _c.hasTextSelection,
+                          maintainSize: true,
+                          maintainAnimation: true,
+                          maintainState: true,
+                          child: IconButton(
+                            tooltip: 'Quote / unquote selection',
+                            icon: const Icon(Icons.format_quote, size: 18),
+                            onPressed: () {
+                              _focus.requestFocus();
+                              _c.toggleQuotesOnSelection();
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
                     IconButton(
                       tooltip: 'Clear search',
                       icon: const Icon(Icons.close, size: 18),
@@ -906,6 +938,85 @@ class _PageIndicatorState extends State<_PageIndicator> {
         ),
         Text(' of ${widget.totalPages} ]', style: widget.style),
       ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// "?" help icon with a light/dark aware tooltip
+// ---------------------------------------------------------------------------
+
+class _SearchHelp extends StatelessWidget {
+  const _SearchHelp();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final t = SearchRefTheme.of(context);
+    final fg = theme.colorScheme.onSurface;
+    final muted = fg.withValues(alpha: 0.5);
+
+    final base = (theme.textTheme.bodySmall ?? const TextStyle()).copyWith(
+      color: fg,
+      fontSize: 12,
+      height: 1.5,
+    );
+    final code = base.copyWith(
+      fontFamily: 'monospace',
+      fontWeight: FontWeight.w700,
+      color: fg.withValues(alpha: 0.7),
+    );
+    final head = base.copyWith(fontWeight: FontWeight.w700, letterSpacing: 0.5);
+
+    TextSpan row(String syntax, String meaning) => TextSpan(
+      children: [
+        TextSpan(text: syntax, style: code),
+        TextSpan(
+          text: '  $meaning\n',
+          style: base.copyWith(color: muted),
+        ),
+      ],
+    );
+
+    return Tooltip(
+      triggerMode: TooltipTriggerMode.tap, // tap on phone, hover on desktop
+      showDuration: const Duration(seconds: 12),
+      waitDuration: const Duration(milliseconds: 300),
+      preferBelow: true,
+      textAlign: TextAlign.start,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      textStyle: base,
+      decoration: BoxDecoration(
+        color: t.panelBackground,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: t.dividerColor),
+        boxShadow: const [
+          BoxShadow(blurRadius: 8, color: Color(0x33000000)),
+        ],
+      ),
+      richMessage: TextSpan(
+        style: base,
+        children: [
+          TextSpan(text: 'WORDS (more than 2 letters)\n', style: head),
+          row('grace mercy', 'either word (Any) / both (All)'),
+          row(
+            '"sea"',
+            'whole word only \n(skips " Disease, Sealed, Search, Season")',
+          ),
+          row('!grace', 'must contain it, even in Any'),
+          row('!"sea" or "!sea"', 'must contain it, whole word'),
+          row('"sea of galilee"', 'exact phrase'),
+          row('"!sea" !Jesus galilee', 'mixed example'),
+          TextSpan(text: '\nREFERENCES (no "quotes" or !)\n', style: head),
+          row(
+            'jhn.1:4,1,2-5, jn2-4,5:2,1:1, Jn1:',
+            '\nBooks and/or Verses in a single search',
+          ),
+          TextSpan(text: 'jn3:16, 1cor13:4-7', style: code),
+        ],
+      ),
+      child: Icon(Icons.help_outline, size: 18, color: t.mutedText),
     );
   }
 }

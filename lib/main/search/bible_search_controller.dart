@@ -19,6 +19,7 @@ class BibleSearchController extends ChangeNotifier {
     required this.profile,
     required this.settings,
   }) {
+    input.addListener(_rememberSelection);
     unawaited(_load());
   }
 
@@ -47,6 +48,9 @@ class BibleSearchController extends ChangeNotifier {
   bool noResults = false; // flashes for 2s
   String? flashMessage; // "Verses copied…" flashes for 3s
   List<String> history = [];
+  TextSelection? _lastSel; // last non-empty selection in the text box
+  String _lastSelText = ''; // the text that selection belonged to
+  bool _searched = false; // true once a search has run for the current text
 
   bool matchAll = false; // false = Any word, true = All words
   List<String> hlPatterns =
@@ -126,13 +130,13 @@ class BibleSearchController extends ChangeNotifier {
   void setScope(String? v) {
     scope = v;
     _notify();
-    if (input.text.trim().isNotEmpty && hits.isNotEmpty) search();
+    if (_searched && input.text.trim().isNotEmpty) search();
   }
 
   void setMatchAll(bool v) {
     matchAll = v;
     _notify();
-    if (input.text.trim().isNotEmpty && hits.isNotEmpty) search();
+    if (_searched && input.text.trim().isNotEmpty) search();
   }
 
   void setPerPage(int n) {
@@ -147,12 +151,103 @@ class BibleSearchController extends ChangeNotifier {
     await settings.setBool(_kHighlight, v);
   }
 
+  // ---- quote toggle -------------------------------------------------------
+  static const _quoteChars = '"“”„«»';
+  static final _anyQuote = RegExp('["“”„«»]');
+
+  /// True when the text box has highlighted (selected) text.
+  bool get hasTextSelection {
+    final s = input.selection;
+    return s.isValid && !s.isCollapsed;
+  }
+
+  /// Wraps the selected text in "quotes", or removes them if already there.
+  void toggleQuotesOnSelection() {
+    var sel = input.selection;
+    // The click may already have collapsed the selection: use the remembered
+    // one, but only if the text hasn't changed since.
+    if ((!sel.isValid || sel.isCollapsed) &&
+        _lastSel != null &&
+        _lastSelText == input.text) {
+      sel = _lastSel!;
+    }
+    if (!sel.isValid || sel.isCollapsed) return;
+    _lastSel = null; // used up
+
+    final text = input.text;
+    var start = sel.start;
+    var end = sel.end;
+
+    // Ignore spaces that double-tap picked up at the edges.
+    while (start < end && text[start].trim().isEmpty) {
+      start++;
+    }
+    while (end > start && text[end - 1].trim().isEmpty) {
+      end--;
+    }
+    if (start == end) return;
+
+    bool isQuote(int i) =>
+        i >= 0 && i < text.length && _quoteChars.contains(text[i]);
+
+    String newText;
+    int newStart;
+    int newEnd;
+
+    final innerOfSelection = end - start >= 2
+        ? text.substring(start + 1, end - 1)
+        : '';
+
+    if (end - start >= 2 &&
+        isQuote(start) &&
+        isQuote(end - 1) &&
+        !_anyQuote.hasMatch(innerOfSelection)) {
+      // Selection includes its own quotes -> remove them.
+      newText =
+          text.substring(0, start) + innerOfSelection + text.substring(end);
+      newStart = start;
+      newEnd = end - 2;
+    } else if (isQuote(start - 1) &&
+        isQuote(end) &&
+        !_anyQuote.hasMatch(text.substring(start, end))) {
+      // Quotes sit just outside the selection -> remove them.
+      newText =
+          text.substring(0, start - 1) +
+          text.substring(start, end) +
+          text.substring(end + 1);
+      newStart = start - 1;
+      newEnd = end - 1;
+    } else {
+      // Wrap. Any quotes inside the selection are dropped first.
+      final inner = text.substring(start, end).replaceAll(_anyQuote, '');
+      if (inner.trim().isEmpty) return;
+      newText = '${text.substring(0, start)}"$inner"${text.substring(end)}';
+      newStart = start + 1;
+      newEnd = start + 1 + inner.length;
+    }
+
+    input.value = TextEditingValue(
+      text: newText,
+      selection: TextSelection(baseOffset: newStart, extentOffset: newEnd),
+    );
+  }
+
+  /// Runs on every change of the text box and remembers the last real selection.
+  void _rememberSelection() {
+    final s = input.selection;
+    if (s.isValid && !s.isCollapsed) {
+      _lastSel = s;
+      _lastSelText = input.text;
+    }
+  }
+
   // ---- searching ----------------------------------------------------------
   Future<void> search({int page = 0}) async {
     final q = input.text.trim();
     if (q.isEmpty || !bible.hasTranslation) return;
 
     final token = ++_token;
+    _searched = true;
     loading = true;
     error = null;
     _notify();
@@ -161,8 +256,8 @@ class BibleSearchController extends ChangeNotifier {
       final path = (await store.fileFor(bible.translationId)).path;
 
       SearchPage? result;
-      // CHANGED: a query with quotes is never a reference.
-      if (!containsQuote(q) && looksLikeReference(q)) {
+      // 1. A query with quotes or ! is never a reference.
+      if (!hasSearchOperators(q) && looksLikeReference(q)) {
         final ranges = parseReference(q, bible.books);
         if (ranges.isNotEmpty) {
           final res = await runReferenceSearch(path, ranges);
@@ -177,12 +272,10 @@ class BibleSearchController extends ChangeNotifier {
         if (kw.isEmpty) {
           result = const SearchPage([], 0);
         } else {
-          countKey =
-              '${bible.translationId}|${kw.fts}|${kw.patterns.join('~')}|$scope';
+          countKey = '${bible.translationId}|${kw.signature}|$scope';
           result = await runKeywordSearch(
             dbPath: path,
-            ftsQuery: kw.fts,
-            patterns: kw.patterns,
+            query: kw,
             scope: scope,
             page: page,
             perPage: perPage,
@@ -236,6 +329,7 @@ class BibleSearchController extends ChangeNotifier {
 
   void clearSearch() {
     _token++;
+    _searched = false;
     input.clear();
     hits = const [];
     total = 0;
@@ -345,6 +439,7 @@ class BibleSearchController extends ChangeNotifier {
     _disposed = true;
     _noResultsTimer?.cancel();
     _flashTimer?.cancel();
+    input.removeListener(_rememberSelection);
     input.dispose();
     super.dispose();
   }

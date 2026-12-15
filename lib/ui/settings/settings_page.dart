@@ -2,7 +2,7 @@ import 'package:dba2/components/ai/ai_prefs.dart';
 import 'package:dba2/components/audio/controllers/audio_controller.dart';
 import 'package:dba2/main/controllers/bible_controller.dart';
 import 'package:dba2/core.dart';
-import 'package:dba2/storage/perf_settings.dart';
+// import 'package:dba2/storage/perf_settings.dart';
 import 'package:dba2/ui/widgets/overlay_lock.dart';
 import 'package:dba2/storage/shared_state.dart';
 import 'package:dba2/ui/navigation/bar_gesture_settings_section.dart';
@@ -85,7 +85,7 @@ class SettingsBody extends StatelessWidget {
     final audio = context.watch<AudioController>(); // listens
     final app = context.watch<AppSettings>();
     final ai = context.watch<AiPrefs>();
-    final perf = context.watch<PerfSettings>();
+    // final perf = context.watch<PerfSettings>();
 
     final sections = <Widget>[
       SettingsSection(
@@ -144,13 +144,13 @@ class SettingsBody extends StatelessWidget {
             value: app.navBTexture,
             onChanged: app.setNavBTexture,
           ),
-          SettingsSwitchTile(
-            icon: Icons.speed,
-            title: 'Optimiser',
-            subtitle: 'Helps remove some stutter, when opening the Navigation Sidebar',
-            value: perf.lite,
-            onChanged: perf.setLite,
-          ),
+          // SettingsSwitchTile(
+          //   icon: Icons.speed,
+          //   title: 'Optimiser',
+          //   subtitle: 'Helps remove some stutter, when opening the Navigation Sidebar',
+          //   value: perf.lite,
+          //   onChanged: perf.setLite,
+          // ),
         ],
       ),
       SettingsSection(
