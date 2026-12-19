@@ -4,6 +4,16 @@
             "name": "Bible Maps",
             "description": "43 Maps of the biblical world",
             "url": "https://github.com/Davids-Bible-App/DBA2/releases/download/DBA2/bible_maps.zip"
+        },
+        {
+            "name": "Fulfilled",
+            "description": "Collections of prophecies fulfilled by Jesus, from the Old to New Testament",
+            "url": "https://raw.githubusercontent.com/Davids-Bible-App/DBA2/main/documents/fulfilled.zip"
+        },
+        {
+            "name": "Doctrinal And Other",
+            "description": "Some of the many differences and views",
+            "url": "https://raw.githubusercontent.com/Davids-Bible-App/DBA2/main/documents/doctrinal.zip"
         }
     ]
 }

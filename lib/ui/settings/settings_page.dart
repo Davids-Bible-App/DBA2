@@ -2,19 +2,23 @@ import 'package:dba2/components/ai/ai_prefs.dart';
 import 'package:dba2/components/audio/controllers/audio_controller.dart';
 import 'package:dba2/main/controllers/bible_controller.dart';
 import 'package:dba2/core.dart';
-// import 'package:dba2/storage/perf_settings.dart';
 import 'package:dba2/ui/widgets/overlay_lock.dart';
 import 'package:dba2/storage/shared_state.dart';
 import 'package:dba2/ui/navigation/bar_gesture_settings_section.dart';
 import 'package:dba2/ui/settings/about_page.dart';
 import 'package:dba2/ui/settings/settings_kit.dart';
-import 'package:dba2/storage/profile/profile_settings_section.dart';
-import 'package:dba2/main/gallery/documents/docs_controller.dart';
-import 'package:dba2/main/gallery/common.dart';
-import 'package:dba2/components/markdown_editor/markdown_editor.dart';
-import 'package:dba2/ui/widgets/toast.dart';
+// import 'package:dba2/storage/perf_settings.dart';
+
+// Backup/Restore replaced by Centralised Backup, Info Docs split and downloadable, not packaged.
+// import 'package:dba2/storage/profile/profile_settings_section.dart';
+// import 'package:dba2/main/gallery/documents/docs_controller.dart';
+// import 'package:dba2/main/gallery/common.dart';
+// import 'package:dba2/components/markdown_editor/markdown_editor.dart';
+// import 'package:dba2/ui/widgets/toast.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:dba2/services/update_dialog.dart';
+import 'package:dba2/backup/backup_page.dart';
 
 /// Full-screen settings (pushed as a route).
 class SettingsPage extends StatelessWidget {
@@ -242,66 +246,77 @@ class SettingsBody extends StatelessWidget {
         ),
 
       const BarGestureSettingsSection(),
+      // SettingsSection(
+      //   title: 'Documents',
+      //   children: [
+      //     SettingsTile(
+      //       icon: Icons.restore,
+      //       title: 'Reset preset documents',
+      //       subtitle: 'Restores deleted or edited info sheets. Your own documents are kept.',
+      //       onTap: () async {
+      //         final docs = context.read<DocsController>();
+      //         final md = context.read<MarkdownEditorController>();
+      //         final ok = await confirmDialog(
+      //           context,
+      //           title: 'Reset preset documents?',
+      //           message:
+      //               'Preset sheets go back to their original content. '
+      //               'Documents you created are not touched.',
+      //           confirmLabel: 'Reset',
+      //         );
+      //         if (!ok) return;
+      //         await md.closeDoc(); // so an open preset isn't autosaved over the reset
+      //         await docs.resetPresets();
+      //         showToast('Preset documents restored');
+      //       },
+      //     ),
+      //     SettingsTile(
+      //       icon: Icons.archive_outlined,
+      //       title: 'Export my documents',
+      //       subtitle: 'Saves your own documents as a .zip',
+      //       onTap: () async {
+      //         final docs = context.read<DocsController>();
+      //         final md = context.read<MarkdownEditorController>();
+      //         await md.saveNow(); // make sure the open doc is on disk first
+      //         try {
+      //           final where = await docs.exportBackup();
+      //           if (where != null) showToast('Exported to $where');
+      //         } on StateError catch (e) {
+      //           showToast(e.message);
+      //         } catch (e) {
+      //           showToast('Export failed: $e');
+      //         }
+      //       },
+      //     ),
+      //     SettingsTile(
+      //       icon: Icons.unarchive_outlined,
+      //       title: 'Import documents',
+      //       subtitle: 'Adds documents from a .zip. Nothing is overwritten.',
+      //       onTap: () async {
+      //         try {
+      //           final n = await context.read<DocsController>().importBackup();
+      //           if (n != null) {
+      //             showToast('Imported $n document${n == 1 ? '' : 's'}');
+      //           }
+      //         } catch (e) {
+      //           showToast('Import failed: $e');
+      //         }
+      //       },
+      //     ),
+      //   ],
+      // ),
       SettingsSection(
-        title: 'Documents',
+        title: 'Backup centre',
         children: [
-          SettingsTile(
-            icon: Icons.restore,
-            title: 'Reset preset documents',
-            subtitle: 'Restores deleted or edited info sheets. Your own documents are kept.',
-            onTap: () async {
-              final docs = context.read<DocsController>();
-              final md = context.read<MarkdownEditorController>();
-              final ok = await confirmDialog(
-                context,
-                title: 'Reset preset documents?',
-                message:
-                    'Preset sheets go back to their original content. '
-                    'Documents you created are not touched.',
-                confirmLabel: 'Reset',
-              );
-              if (!ok) return;
-              await md.closeDoc(); // so an open preset isn't autosaved over the reset
-              await docs.resetPresets();
-              showToast('Preset documents restored');
-            },
-          ),
-          SettingsTile(
-            icon: Icons.archive_outlined,
-            title: 'Export my documents',
-            subtitle: 'Saves your own documents as a .zip',
-            onTap: () async {
-              final docs = context.read<DocsController>();
-              final md = context.read<MarkdownEditorController>();
-              await md.saveNow(); // make sure the open doc is on disk first
-              try {
-                final where = await docs.exportBackup();
-                if (where != null) showToast('Exported to $where');
-              } on StateError catch (e) {
-                showToast(e.message);
-              } catch (e) {
-                showToast('Export failed: $e');
-              }
-            },
-          ),
-          SettingsTile(
-            icon: Icons.unarchive_outlined,
-            title: 'Import documents',
-            subtitle: 'Adds documents from a .zip. Nothing is overwritten.',
-            onTap: () async {
-              try {
-                final n = await context.read<DocsController>().importBackup();
-                if (n != null) {
-                  showToast('Imported $n document${n == 1 ? '' : 's'}');
-                }
-              } catch (e) {
-                showToast('Import failed: $e');
-              }
-            },
+          SettingsNavTile(
+            icon: Icons.backup_outlined,
+            title: 'Back up your data',
+            subtitle: 'Choose what to include',
+            pageBuilder: (_) => const BackupPage(),
           ),
         ],
       ),
-      const ProfileBackupSection(),
+      // const ProfileBackupSection(),
 
       SettingsSection(
         title: 'About',

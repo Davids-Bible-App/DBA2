@@ -93,6 +93,17 @@ class DocsController extends ChangeNotifier {
       await _copyPresets();
       await _prefs.setBool('docs.seeded', true);
     }
+    _loadPrefs();
+    await refresh();
+  }
+
+  /// Re-reads recents, dates and order (used after a restore).
+  Future<void> reloadFromPrefs() async {
+    _loadPrefs();
+    await refresh();
+  }
+
+  void _loadPrefs() {
     _recentPaths = _prefs.getStringList('docs.recent') ?? [];
     try {
       _opened = {
@@ -112,7 +123,6 @@ class DocsController extends ChangeNotifier {
     } catch (_) {}
     _loadOrder();
     _installed = (_prefs.getStringList('docs.installed') ?? []).toSet();
-    await refresh();
   }
 
   // ------------------------------------------------------------ presets ---
