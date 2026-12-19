@@ -1,5 +1,11 @@
 ## David's bible App DBA2.v.2.0.8 Android Only (Built in Google Flutter, Not a Ported Web Browser)
 
+### :BuildNo-0056
+
+#### Backup Central:
+
+- Hidden temp/cache files and ota folder from User Backup Selection, as they are Android only and regenerated.
+
 ### :BuildNo-0055
 
 #### New: Backup & Restore Centre:
