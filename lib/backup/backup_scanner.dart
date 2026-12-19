@@ -108,7 +108,9 @@ List<BackupNode> _scan(Directory dir, String root) {
   return out;
 }
 
-/// Temporary files, and the Windows prefs file (covered by '@prefs').
+/// Things that should never appear in a backup: temp files, the Windows prefs
+/// file (covered by '@prefs'), and files Android or libraries create that
+/// are rebuilt automatically.
 bool _skip(String name, String rel) =>
     name.endsWith('.part') ||
     name.endsWith('.tmp') ||
@@ -117,7 +119,12 @@ bool _skip(String name, String rel) =>
     name.endsWith('-journal') ||
     name.endsWith('-wal') ||
     name.endsWith('-shm') ||
-    rel == 'shared_preferences.json';
+    rel == 'shared_preferences.json' ||
+    // Android only:
+    rel == 'ota_update' || // downloaded update.apk, replaced each update
+    rel == 'profileInstalled' || // AndroidX ProfileInstaller
+    rel == 'profileinstaller_profileWrittenFor_lastUpdateTime.dat' ||
+    name.startsWith('libCachedImageData'); // image cache index
 
 /// google_fonts saves at the top level and offers no folder setting, so the
 /// files stay there and are only grouped in the list.
