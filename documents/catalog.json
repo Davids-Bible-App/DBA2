@@ -8,12 +8,12 @@
         {
             "name": "Fulfilled",
             "description": "Collections of prophecies fulfilled by Jesus, from the Old to New Testament",
-            "url": "https://raw.githubusercontent.com/Davids-Bible-App/DBA2/main/documents/fulfilled.zip"
+            "url": "https://github.com/Davids-Bible-App/DBA2/raw/refs/heads/main/documents/fulfilled.zip"
         },
         {
             "name": "Doctrinal And Other",
             "description": "Some of the many differences and views",
-            "url": "https://raw.githubusercontent.com/Davids-Bible-App/DBA2/main/documents/doctrinal.zip"
+            "url": "https://github.com/Davids-Bible-App/DBA2/blob/main/documents/doctrinal.zip"
         }
     ]
 }
