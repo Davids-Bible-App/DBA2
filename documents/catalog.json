@@ -6,14 +6,14 @@
             "url": "https://github.com/Davids-Bible-App/DBA2/releases/download/DBA2/bible_maps.zip"
         },
         {
-            "name": "Fulfilled",
+            "name": "Fulfilled By Jesus",
             "description": "Collections of prophecies fulfilled by Jesus, from the Old to New Testament",
-            "url": "https://github.com/Davids-Bible-App/DBA2/raw/refs/heads/main/documents/fulfilled.zip"
+            "url": "https://github.com/Davids-Bible-App/DBA2/raw/refs/heads/main/documents/Fulfilled.zip"
         },
         {
             "name": "Doctrinal And Other",
             "description": "Some of the many differences and views",
-            "url": "https://github.com/Davids-Bible-App/DBA2/blob/main/documents/doctrinal.zip"
+            "url": "https://github.com/Davids-Bible-App/DBA2/blob/main/documents/Doctrinal.zip"
         }
     ]
 }

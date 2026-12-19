@@ -76,12 +76,13 @@ class _CatalogDialogState extends State<_CatalogDialog> {
       );
       showToast(
         r.added > 0
-            ? 'Installed "${doc.name}" (${r.added} '
-                  'document${r.added == 1 ? '' : 's'})'
-            : 'Already installed',
+            ? 'Installed "${doc.name}" (${r.added} document${r.added == 1 ? '' : 's'})'
+            : r.skipped > 0
+            ? 'Already installed'
+            : 'Nothing usable found in the zip (check folder layout)',
       );
     } catch (e) {
-      showToast('Download failed: $e');
+      showToast(e is FormatException ? e.message : 'Download failed: $e');
     } finally {
       if (mounted) setState(() => _busyUrl = null);
     }

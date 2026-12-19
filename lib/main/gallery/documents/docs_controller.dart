@@ -43,8 +43,18 @@ class DocsController extends ChangeNotifier {
   List<String> _recentPaths = [];
   Map<String, int> _opened = {}; // path -> last opened (ms since epoch)
   Map<String, int> _added = {}; // path -> when it was added (ms since epoch)
-  Set<String> _installed = {}; // catalog urls already downloaded
-  bool isInstalled(String url) => _installed.contains(url);
+  Map<String, List<String>> _installedFiles = {}; // url -> "Group/file.md"
+
+  bool isInstalled(String url) {
+    final files = _installedFiles[url];
+    if (files == null || files.isEmpty) return false;
+    return files.every(
+      (rel) => File(p.joinAll([_root.path, ...rel.split('/')])).existsSync(),
+    );
+  }
+
+  String _rel(String path) =>
+      p.split(p.relative(path, from: _root.path)).join('/');
   List<String> _groupOrder = [];
   Map<String, List<String>> _fileOrder = {}; // group -> file names ("a.md")
 
@@ -122,7 +132,14 @@ class DocsController extends ChangeNotifier {
       };
     } catch (_) {}
     _loadOrder();
-    _installed = (_prefs.getStringList('docs.installed') ?? []).toSet();
+    try {
+      _installedFiles = {
+        for (final e in (jsonDecode(
+          _prefs.getString('docs.installedFiles') ?? '{}',
+        ) as Map).entries)
+          e.key as String: [for (final f in e.value as List) f as String],
+      };
+    } catch (_) {}
   }
 
   // ------------------------------------------------------------ presets ---
@@ -545,14 +562,19 @@ class DocsController extends ChangeNotifier {
 
   /// Downloads a zip and installs it. Documents that already exist are
   /// skipped, so downloading twice never creates duplicates.
-  Future<({int added, int skipped})> installFromUrl(
+  static String _rawUrl(String url) => url.replaceFirstMapped(
+    RegExp(r'^https://github\.com/([^/]+)/([^/]+)/blob/'),
+    (m) => 'https://github.com/${m[1]}/${m[2]}/raw/',
+  );
+
+  Future<({int added, int skipped, List<String> paths})> installFromUrl(
     String url, {
     void Function(double? fraction)? onProgress,
   }) async {
     final client = http.Client();
     try {
       final resp = await client
-          .send(http.Request('GET', Uri.parse(url)))
+          .send(http.Request('GET', Uri.parse(_rawUrl(url))))
           .timeout(const Duration(seconds: 30));
       if (resp.statusCode != 200) {
         throw HttpException('Server returned ${resp.statusCode}');
@@ -563,10 +585,37 @@ class DocsController extends ChangeNotifier {
         buf.add(chunk);
         if (total > 0) onProgress?.call(buf.length / total);
       }
-      final archive = ZipDecoder().decodeBytes(buf.takeBytes());
+      final bytes = buf.takeBytes();
+
+      // Every zip starts with "PK".
+      if (bytes.length < 4 || bytes[0] != 0x50 || bytes[1] != 0x4B) {
+        throw const FormatException(
+          'That link did not return a zip file. Use a raw/download link '
+          '(raw.githubusercontent.com), not a github.com .../blob/... page.',
+        );
+      }
+
+      final archive = ZipDecoder().decodeBytes(bytes);
       final result = await _installArchive(archive, skipExisting: true);
-      _installed.add(url);
-      await _prefs.setStringList('docs.installed', _installed.toList());
+
+      if (result.added + result.skipped == 0) {
+        final names = archive
+            .where((f) => f.isFile)
+            .map((f) => f.name)
+            .take(5)
+            .join(', ');
+        throw FormatException(
+          'No documents found. The zip must contain "GroupFolder/file.md" '
+          '(exactly one folder deep, .md files). '
+          'Found: ${names.isEmpty ? 'nothing' : names}',
+        );
+      }
+
+      _installedFiles[url] = result.paths;
+      await _prefs.setString(
+        'docs.installedFiles',
+        jsonEncode(_installedFiles),
+      );
       notifyListeners();
       return result;
     } finally {
@@ -575,11 +624,12 @@ class DocsController extends ChangeNotifier {
   }
 
   /// Shared by Import and Download. Never overwrites images.
-  Future<({int added, int skipped})> _installArchive(
+  Future<({int added, int skipped, List<String> paths})> _installArchive(
     Archive archive, {
     bool skipExisting = false,
   }) async {
     var added = 0, skipped = 0;
+    final paths = <String>[];
     for (final f in archive) {
       if (!f.isFile) continue;
       final parts = f.name
@@ -613,17 +663,20 @@ class DocsController extends ChangeNotifier {
 
       final dir = Directory(groupPath(group));
       await dir.create(recursive: true);
-      if (skipExisting && File(p.join(dir.path, '$base.md')).existsSync()) {
+      final existing = p.join(dir.path, '$base.md');
+      if (skipExisting && File(existing).existsSync()) {
         skipped++;
+        paths.add(_rel(existing));
         continue;
       }
       final dest = _unique(dir.path, base);
       await File(dest).writeAsBytes(data);
+      paths.add(_rel(dest));
       _added[dest] = DateTime.now().millisecondsSinceEpoch;
       added++;
     }
     _saveAdded();
     await refresh();
-    return (added: added, skipped: skipped);
+    return (added: added, skipped: skipped, paths: paths);
   }
 }
