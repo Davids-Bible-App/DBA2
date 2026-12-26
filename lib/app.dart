@@ -19,6 +19,7 @@ import 'package:dba2/ui/translations/services/translation_store.dart';
 import 'package:dba2/ui/translations/services/translation_catalog.dart';
 
 import 'main/gallery/gallery_controller.dart';
+import 'main/gallery/highlights/highlights_tab.dart';
 import 'main/gallery/models.dart';
 import 'main/gallery/notes/notes_panel.dart';
 import 'main/gallery/topics/topics_panel.dart';
@@ -256,6 +257,16 @@ class _DavidsBibleApp2State extends State<DavidsBibleApp2> {
                                     controller: gallery,
                                     onJumpTo: (v) =>
                                         _jumpToEntry(sidebarCtx, v),
+                                  ),
+                                ),
+                                highlights: Material(
+                                  type: MaterialType.transparency,
+                                  child: HighlightsTab(
+                                    onJump: () {
+                                      FocusManager.instance.primaryFocus
+                                          ?.unfocus();
+                                      SidebarReveal.of(sidebarCtx).close();
+                                    },
                                   ),
                                 ),
                                 bookmarks: BookmarksPanel(

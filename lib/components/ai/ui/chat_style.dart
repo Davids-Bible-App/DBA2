@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// All chat colours, fonts and sizes in one place. Edit [light] / [dark].
+/// All chat colors, fonts and sizes in one place. Edit [light] / [dark].
 @immutable
 class ChatStyle {
   const ChatStyle({
@@ -85,7 +85,7 @@ class ChatStyle {
   static ChatStyle of(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark ? dark : light;
 
-  /// Re-colours a whole subtree (dialogs, banners, buttons, fields) from
+  /// Re-colors a whole subtree (dialogs, banners, buttons, fields) from
   /// this style. Wrap a dialog in Theme(data: style.themed(base), ...).
   ThemeData themed(ThemeData base) {
     final s = this;

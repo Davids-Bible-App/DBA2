@@ -1,6 +1,7 @@
 import 'package:dba2/main/gallery/bookmarks/bookmark_store.dart';
 import 'package:dba2/main/controllers/split_controller.dart';
 import 'package:dba2/core.dart';
+import 'package:dba2/ui/controlbox/text_highlight_store.dart';
 import 'package:dba2/ui/controlbox/verse_selection.dart';
 import 'package:dba2/ui/widgets/overlay_lock.dart';
 import 'package:dba2/storage/shared_state.dart';
@@ -54,6 +55,8 @@ class BibleReaderPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textHl = context.read<TextHighlightStore>();
+    controller.selection.onCleared = textHl.clearTextSelection;
     final runner = BarActionRunner(controller: controller);
 
     Widget buildFloatingNavBtn(IconData icon, VoidCallback onPressed) {
@@ -76,6 +79,17 @@ class BibleReaderPage extends StatelessWidget {
 
     return SelectionDismiss(
       selection: controller.selection,
+      textHighlights: textHl,
+      onClearAll: () {
+        if (!controller.selection.isActive) return;
+        clearAllColors(
+          context,
+          selection: controller.selection,
+          highlights: controller.highlights,
+          textHighlights: context.read<TextHighlightStore>(),
+          includeWordColors: context.read<AppSettings>().textSelect,
+        );
+      },
       child: ListenableBuilder(
         listenable: controller,
         builder: (context, _) {
@@ -207,6 +221,13 @@ class BibleReaderPage extends StatelessWidget {
                     child: ControlBox(
                       selection: controller.selection,
                       highlights: controller.highlights,
+                      textHighlights: context.read<TextHighlightStore>(),
+                      keepOpenAfterColor: context
+                          .watch<AppSettings>()
+                          .keepColorOpen,
+                      includeWordColors: context
+                          .watch<AppSettings>()
+                          .textSelect,
                       onAction: (a) => _actions.handle(context, a),
                     ),
                   ),
@@ -315,18 +336,30 @@ class BibleReaderPage extends StatelessWidget {
 }
 
 /// Wrap your reader page with this. While verses are selected:
-///  - Esc / Backspace (Windows, or a keyboard on Android) clears the selection
-///  - the Android Back button/gesture clears the selection instead of
-///    leaving the page. With nothing selected, Back behaves normally.
+///  - Esc / Android Back first clears any selected words,
+///    and on the next press clears the selected verses.
+///  - Delete / Backspace (Windows, or a keyboard on Android) clears ALL
+///    colors on the selected verses, through [onClearAll].
+///  - With nothing selected, Back behaves normally.
 class SelectionDismiss extends StatelessWidget {
   const SelectionDismiss({
     super.key,
     required this.selection,
+    required this.textHighlights,
     required this.child,
+    this.onClearAll,
   });
 
   final VerseSelection selection;
+  final TextHighlightStore textHighlights;
   final Widget child;
+  final VoidCallback? onClearAll;
+
+  /// One "step back": words first, then verses.
+  void _dismiss() {
+    if (textHighlights.clearSelectedText()) return;
+    selection.clear();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -334,14 +367,18 @@ class SelectionDismiss extends StatelessWidget {
       listenable: selection,
       child: CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): selection.clear,
+          const SingleActivator(LogicalKeyboardKey.escape): _dismiss,
+          if (onClearAll != null) ...{
+            const SingleActivator(LogicalKeyboardKey.delete): onClearAll!,
+            const SingleActivator(LogicalKeyboardKey.backspace): onClearAll!,
+          },
         },
         child: Focus(autofocus: true, child: child),
       ),
       builder: (context, child) => PopScope(
         canPop: !selection.isActive, // block "back" only while selecting
         onPopInvokedWithResult: (didPop, result) {
-          if (!didPop) selection.clear(); // Back was blocked, so clear instead
+          if (!didPop) _dismiss(); // Back was blocked, so step back instead
         },
         child: child!,
       ),

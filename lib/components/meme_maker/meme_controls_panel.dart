@@ -385,7 +385,7 @@ class _BackgroundControls extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               MemeColorSwatch(
-                label: 'Background colour',
+                label: 'Background color',
                 color: s.bgColor,
                 onChanged: c.setBgColor,
               ),

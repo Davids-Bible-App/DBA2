@@ -973,6 +973,10 @@ class AudioController extends ChangeNotifier with WidgetsBindingObserver {
     _player?.pause();
   }
 
+  void stop() {
+    _player?.stop();
+  }
+
   Future<void> togglePlay() async {
     if (_player?.playing ?? false) {
       pause();

@@ -11,9 +11,10 @@ class SidebarRightContent extends StatefulWidget {
     required this.notes,
     required this.bookmarks,
     required this.docs,
+    required this.highlights,
     this.onSwipePastFirstTab,
   });
-  final Widget topics, notes, bookmarks, docs;
+  final Widget topics, notes, bookmarks, docs, highlights;
   final VoidCallback?
   onSwipePastFirstTab; // what a right swipe past TOPICS does
 
@@ -23,7 +24,7 @@ class SidebarRightContent extends StatefulWidget {
 
 class _SidebarRightContentState extends State<SidebarRightContent>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 4, vsync: this);
+  late final TabController _tabs = TabController(length: 5, vsync: this);
   bool _keyboardHidden = false;
 
   @override
@@ -86,6 +87,8 @@ class _SidebarRightContentState extends State<SidebarRightContent>
             children: [
               TabBar(
                 controller: _tabs,
+                isScrollable: true,
+                tabAlignment: TabAlignment.center,
                 labelColor: colors.onPrimaryContainer,
                 unselectedLabelColor: colors.onSurfaceVariant,
                 // indicator: BoxDecoration(
@@ -96,8 +99,9 @@ class _SidebarRightContentState extends State<SidebarRightContent>
                 tabs: const [
                   Tab(text: 'TOPICS'),
                   Tab(text: 'NOTES'),
+                  Tab(text: 'HIGHLIGHTS'),
                   Tab(text: 'BOOKMARKS'),
-                  Tab(text: 'DOCS'),
+                  Tab(text: 'DOCUMENTS'),
                 ],
                 labelStyle: const TextStyle(
                   fontSize: 12,
@@ -118,6 +122,7 @@ class _SidebarRightContentState extends State<SidebarRightContent>
                       children: [
                         _KeepAlive(child: widget.topics),
                         _KeepAlive(child: widget.notes),
+                        _KeepAlive(child: widget.highlights),
                         _KeepAlive(child: widget.bookmarks),
                         _KeepAlive(child: widget.docs),
                       ],

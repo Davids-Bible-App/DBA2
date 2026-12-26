@@ -57,7 +57,7 @@ class _GroupedVerseCardState extends State<GroupedVerseCard> {
     final g = widget.group;
 
     return Material(
-      color: cs.secondaryContainer,
+      color: cs.tertiary,
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: IntrinsicHeight(
@@ -278,7 +278,7 @@ class _EditableNoteState extends State<EditableNote> {
         margin: const EdgeInsets.only(top: 4),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: BoxDecoration(
-          color: cs.onInverseSurface,
+          color: cs.secondaryContainer,
           borderRadius: BorderRadius.circular(10),
         ),
         child: _editing

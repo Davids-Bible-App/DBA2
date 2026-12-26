@@ -202,12 +202,14 @@ class _TileContent extends StatelessWidget {
     this.subtitle,
     this.icon,
     this.trailing,
+    this.footer,
   });
 
   final String title;
   final String? subtitle;
   final IconData? icon;
   final Widget? trailing;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -235,6 +237,11 @@ class _TileContent extends StatelessWidget {
                         color: cs.onSurfaceVariant,
                       ),
                     ),
+                  if (footer != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: footer!,
+                    ),
                 ],
               ),
             ),
@@ -257,6 +264,7 @@ class SettingsTile extends StatefulWidget {
     this.subtitle,
     this.icon,
     this.trailing,
+    this.footer,
     this.onTap,
   });
 
@@ -264,6 +272,7 @@ class SettingsTile extends StatefulWidget {
   final String? subtitle;
   final IconData? icon;
   final Widget? trailing;
+  final Widget? footer;
   final VoidCallback? onTap;
 
   @override
@@ -293,6 +302,7 @@ class _SettingsTileState extends State<SettingsTile> {
             subtitle: widget.subtitle,
             icon: widget.icon,
             trailing: widget.trailing,
+            footer: widget.footer,
           ),
         ),
       ),
@@ -310,6 +320,7 @@ class SettingsSwitchTile extends StatelessWidget {
     this.subtitle,
     this.icon,
     this.style,
+    this.footer,
   });
 
   final String title;
@@ -317,6 +328,7 @@ class SettingsSwitchTile extends StatelessWidget {
   final IconData? icon;
   final bool value;
   final ValueChanged<bool> onChanged;
+  final Widget? footer;
 
   /// Optional per-tile switch look. When null, the app's ThemeData.switchTheme
   /// is used. NOTE: replaces the theme's switch style for this tile (no merge).
@@ -344,6 +356,7 @@ class SettingsSwitchTile extends StatelessWidget {
           // ),
         ),
       ),
+      footer: footer,
     );
   }
 }

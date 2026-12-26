@@ -409,7 +409,7 @@ class _ModelManagerDialogState extends State<ModelManagerDialog> {
       fontFamily: s.fontFamily,
     );
     return Card(
-      // Active model gets a soft accent wash over the normal card colour.
+      // Active model gets a soft accent wash over the normal card color.
       color: active ? s.aiBubble : null,
       child: Padding(
         padding: const EdgeInsets.all(10),

@@ -82,7 +82,7 @@ class _BookmarksPanelState extends State<BookmarksPanel> {
                         cursor: SystemMouseCursors.grab,
                         child: Container(
                           width: 30,
-                          color: cs.onInverseSurface,
+                          color: cs.secondaryContainer,
                           child: Center(
                             child: Icon(Icons.drag_indicator, size: 20),
                           ),
@@ -231,7 +231,7 @@ class _BookmarkCardState extends State<_BookmarkCard> {
     return Container(
       decoration: BoxDecoration(
         // color: cs.surfaceContainerHigh,
-        color: cs.secondaryContainer,
+        color: cs.tertiary,
         borderRadius: BorderRadius.circular(16),
       ),
       clipBehavior: Clip.antiAlias,
@@ -322,7 +322,7 @@ class _BookmarkCardState extends State<_BookmarkCard> {
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: cs.onInverseSurface,
+                        color: cs.secondaryContainer,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(

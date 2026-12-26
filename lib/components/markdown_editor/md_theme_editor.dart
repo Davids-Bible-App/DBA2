@@ -155,7 +155,7 @@ class _ThemePanel extends StatelessWidget {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Striped table rows'),
-                subtitle: const Text('Alternate two row colours (set below)'),
+                subtitle: const Text('Alternate two row colors (set below)'),
                 value: theme.zebraTables,
                 onChanged: (v) => set(theme.copyWith(zebraTables: v)),
               ),

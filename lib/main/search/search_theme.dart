@@ -2,7 +2,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:material_ui/material_ui.dart';
 
-/// Every colour / size / text style the search UI uses lives here.
+/// Every color / size / text style the search UI uses lives here.
 /// Think of it as the `:root { --something: ... }` block of SearchRef.css.
 ///
 /// Nothing needs registering: [SearchRefTheme.of] falls back to values derived

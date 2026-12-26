@@ -197,7 +197,7 @@ class MemeSliderRow extends StatelessWidget {
   }
 }
 
-/// Tap to open a colour picker dialog (live updates while you drag).
+/// Tap to open a color picker dialog (live updates while you drag).
 class MemeColorSwatch extends StatelessWidget {
   const MemeColorSwatch({
     super.key,

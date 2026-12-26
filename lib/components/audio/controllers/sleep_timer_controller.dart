@@ -24,11 +24,12 @@ class SleepTimerController extends ChangeNotifier with WidgetsBindingObserver {
   // What the user picked (only editable when nothing is loaded).
   int hours = 0;
   int minutes = 0;
+  int seconds = 0; // only used for debugging (see the SS wheel)
 
   int secondsLeft = 0; // > 0 while running OR paused
   bool isActive = false; // true only while counting down
 
-  int get totalSeconds => hours * 3600 + minutes * 60;
+  int get totalSeconds => hours * 3600 + minutes * 60 + seconds;
   bool get hasTime => secondsLeft > 0;
   bool get editable => !isActive && !hasTime;
 
@@ -63,7 +64,7 @@ class SleepTimerController extends ChangeNotifier with WidgetsBindingObserver {
   // What the wheels display.
   int get dispH => hasTime ? secondsLeft ~/ 3600 : hours;
   int get dispM => hasTime ? (secondsLeft % 3600) ~/ 60 : minutes;
-  int get dispS => hasTime ? secondsLeft % 60 : 0;
+  int get dispS => hasTime ? secondsLeft % 60 : seconds;
 
   void setHours(int v) {
     if (!editable || v == hours) return;
@@ -74,6 +75,12 @@ class SleepTimerController extends ChangeNotifier with WidgetsBindingObserver {
   void setMinutes(int v) {
     if (!editable || v == minutes) return;
     minutes = v;
+    notifyListeners();
+  }
+
+  void setSeconds(int v) {
+    if (!editable || v == seconds) return;
+    seconds = v;
     notifyListeners();
   }
 
@@ -129,6 +136,7 @@ class SleepTimerController extends ChangeNotifier with WidgetsBindingObserver {
     if (secondsLeft == 0) {
       hours = 0;
       minutes = 0;
+      seconds = 0;
     } else {
       secondsLeft = 0;
     }
@@ -158,7 +166,7 @@ class SleepTimerController extends ChangeNotifier with WidgetsBindingObserver {
     _deadline = null;
     secondsLeft = 0;
     isActive = false;
-    audio.pause();
+    audio.stop();
     if (notify) notifyListeners();
   }
 

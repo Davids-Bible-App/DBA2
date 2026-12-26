@@ -72,7 +72,7 @@ class StreakBadgeTheme extends ThemeExtension<StreakBadgeTheme> {
         StreakBadgeTheme.fromTheme(theme);
   }
 
-  // Colours
+  // Colors
   final Color foreground;
   final Color mutedForeground;
   final Color buttonBackground;

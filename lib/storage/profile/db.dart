@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:async';
 
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
@@ -10,6 +11,7 @@ class ProfileSqliteConnection {
   ProfileSqliteConnection(this._database);
 
   final sqlite3.Database _database;
+  Future<void> _txQueue = Future.value();
 
   Future<void> execute(String sql, [List<Object?> arguments = const []]) async {
     _database.execute(sql, arguments);
@@ -106,14 +108,24 @@ class ProfileSqliteConnection {
   Future<T> transaction<T>(
     Future<T> Function(ProfileSqliteConnection transaction) action,
   ) async {
-    _database.execute('BEGIN');
+    // Wait for any transaction already running on this connection.
+    final previous = _txQueue;
+    final release = Completer<void>();
+    _txQueue = release.future;
+    await previous;
+
     try {
-      final result = await action(this);
-      _database.execute('COMMIT');
-      return result;
-    } catch (_) {
-      _database.execute('ROLLBACK');
-      rethrow;
+      _database.execute('BEGIN');
+      try {
+        final result = await action(this);
+        _database.execute('COMMIT');
+        return result;
+      } catch (_) {
+        _database.execute('ROLLBACK');
+        rethrow;
+      }
+    } finally {
+      release.complete(); // let the next one start
     }
   }
 
@@ -171,6 +183,56 @@ class ProfileDatabase {
     return opening;
   }
 
+  /// v2: key/value storage for the markdown editor (text, history, theme...).
+  Future<void> _upgradeToV2(ProfileSqliteConnection db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS md_store (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )
+    ''');
+  }
+
+  Future<void> _upgradeToV3(ProfileSqliteConnection db) async {
+    await db.execute('''
+    CREATE TABLE IF NOT EXISTS text_highlights (
+      id INTEGER PRIMARY KEY,
+      translation_id TEXT,
+      book_id TEXT,
+      chapter INTEGER,
+      verse_id INTEGER,
+      start_offset INTEGER NOT NULL,
+      end_offset INTEGER NOT NULL,
+      color INTEGER NOT NULL,
+      updated_at INTEGER DEFAULT (strftime('%s','now')),
+      UNIQUE(translation_id, book_id, chapter, verse_id,
+             start_offset, end_offset)
+    )
+  ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_th '
+      'ON text_highlights(translation_id, book_id, chapter)',
+    );
+  }
+
+  Future<void> _upgradeToV4(ProfileSqliteConnection db) async {
+    await db.execute('''
+    CREATE TABLE IF NOT EXISTS common_highlights (
+      id INTEGER PRIMARY KEY,
+      book_id TEXT,
+      chapter INTEGER,
+      verse_id INTEGER,
+      color TEXT,
+      updated_at INTEGER DEFAULT (strftime('%s','now')),
+      UNIQUE(book_id, chapter, verse_id)
+    )
+  ''');
+  }
+
+  Future<void> _upgradeToV5(ProfileSqliteConnection db) async {
+    await db.execute('ALTER TABLE text_highlights ADD COLUMN snippet TEXT');
+  }
+
   Future<ProfileSqliteConnection> _openDatabase() async {
     final resolvedPath =
         databasePath ??
@@ -191,6 +253,18 @@ class ProfileDatabase {
       if (version < 2) {
         await _upgradeToV2(opened);
         version = 2;
+      }
+      if (version < 3) {
+        await _upgradeToV3(opened);
+        version = 3;
+      }
+      if (version < 4) {
+        await _upgradeToV4(opened);
+        version = 4;
+      }
+      if (version < 5) {
+        await _upgradeToV5(opened);
+        version = 5;
       }
       await opened.execute('PRAGMA user_version = $version');
       _database = opened;
@@ -380,16 +454,6 @@ class ProfileDatabase {
              MAX(highlight) AS highlight
       FROM gallery_view_raw
       GROUP BY translation_id, book_id, chapter, verse_id
-    ''');
-  }
-
-  /// v2: key/value storage for the markdown editor (text, history, theme...).
-  Future<void> _upgradeToV2(ProfileSqliteConnection db) async {
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS md_store (
-        key TEXT PRIMARY KEY,
-        value TEXT NOT NULL
-      )
     ''');
   }
 }

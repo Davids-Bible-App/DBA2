@@ -1,4 +1,30 @@
-## David's bible App DBA2.v.2.0.8 Android Only (Built in Google Flutter, Not a Ported Web Browser)
+## David's bible App DBA2.v.2.0.9 Android Only (Built in Google Flutter, Not a Ported Web Browser)
+
+### :BuildNo-0057
+
+#### Audio Timer:
+
+- Improved Animation During Countdown.
+
+#### Highlights:
+
+- While Highlighting, Colors stay open.
+- Selected verses, now have selectable text, for fine-grain highlighting.
+- Long-Press/Click, removes all Highlights from selected verses.
+- After Removing Highlights by Long-Press/Click, for a short while, you can Undo it.
+- Toggle Word Highlights on/off in settings.
+- Toggle Keep Colors Open on/off in settings.
+- Setting to choose Word Highlight [Background,Underline,Overline,Underline+Overline].
+- Toggle between Unique & Common Verse Highlights, mutually exclusive.
+- Ability to Copy your favourite translations Highlights, to the Common Highlights, where applicable.
+
+#### Gallery:
+
+- View All Highlights.
+- Choose between: References Only | Include Full Verses | Include Word Highlights
+- Search by Book and Chapter,
+- Filter by Color Swatch.
+- Minor Theme Changes.
 
 ### :BuildNo-0056
 

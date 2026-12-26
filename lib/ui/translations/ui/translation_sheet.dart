@@ -96,47 +96,54 @@ class TranslationRibbon extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: SizedBox(
-          width: width,
-          height: height,
-          child: Stack(
-            alignment: Alignment.topCenter,
-            children: [
-              Positioned.fill(
-                child: Image.asset(
-                  kRibbonAsset,
-                  fit: BoxFit.fill,
-                  errorBuilder: (_, _, _) => CustomPaint(
-                    painter: _RibbonPainter(borderColor: borderColor),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.only(top: height * 0.20, bottom: 6.0),
-                child: SizedBox(
-                  width: width - 8,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      abbr,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color:
-                            Colors.white, // White text matching the image style
-                        height: 1,
-                        shadows: [
-                          Shadow(
-                            offset: Offset(0, 1),
-                            blurRadius: 1.5,
-                            color: Colors.black54,
-                          ),
-                        ],
+          width: 48, // touch width
+          height: double.infinity, // full toolbar height
+          child: Align(
+            alignment: Alignment.topCenter, // ribbon hangs from the top
+            child: SizedBox(
+              width: width,
+              height: height,
+              child: Stack(
+                alignment: Alignment.topCenter,
+                children: [
+                  Positioned.fill(
+                    child: Image.asset(
+                      kRibbonAsset,
+                      fit: BoxFit.fill,
+                      errorBuilder: (_, _, _) => CustomPaint(
+                        painter: _RibbonPainter(borderColor: borderColor),
                       ),
                     ),
                   ),
-                ),
+                  Padding(
+                    padding: EdgeInsets.only(top: height * 0.20, bottom: 6.0),
+                    child: SizedBox(
+                      width: width - 8,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          abbr,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: Colors
+                                .white, // White text matching the image style
+                            height: 1,
+                            shadows: [
+                              Shadow(
+                                offset: Offset(0, 1),
+                                blurRadius: 1.5,
+                                color: Colors.black54,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

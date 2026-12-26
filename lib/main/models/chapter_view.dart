@@ -1,5 +1,8 @@
 import 'dart:ui' as ui;
+import 'dart:math' as math;
 
+import 'package:dba2/ui/controlbox/text_highlight_store.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
 import 'package:dba2/core.dart';
@@ -34,9 +37,9 @@ const double kSelectBleed = 20; // selection bar extends this far past the text
 final Color kSelectColor = Colors.grey[500]!.withValues(alpha: 0.4);
 const Duration kDoubleClickWindow = Duration(milliseconds: 350);
 
-/// true  = highlights show as a coloured bar on the left edge of the verse
+/// true  = highlights show as a colored bar on the left edge of the verse
 ///         (your list.use-sidelights)
-/// false = highlights colour the whole verse background (use-highlights)
+/// false = highlights color the whole verse background (use-highlights)
 const bool kSideLights = false;
 const double kSideLightWidth = 6;
 
@@ -167,14 +170,15 @@ class ChapterView extends StatelessWidget {
           blocks.add(SizedBox(height: wasHeading ? 0 : lineH));
           wasHeading = false;
         case VerseItem(:final number, :final parts):
+          final ref = (
+            ed: edition,
+            tr: translationId,
+            bk: bookId,
+            ch: chapterNumber,
+            vs: number,
+          );
           final frame = _VerseFrame(
-            verseRef: (
-              ed: edition,
-              tr: translationId,
-              bk: bookId,
-              ch: chapterNumber,
-              vs: number,
-            ),
+            verseRef: ref,
             selection: selection,
             highlights: highlights,
             child: _ParagraphBlock(
@@ -184,6 +188,8 @@ class ChapterView extends StatelessWidget {
               base: base,
               number: number,
               dropCap: i == firstVerse,
+              verseRef: ref,
+              selection: selection,
               onCrossRef: onCrossRef != null && crossRefVerses.contains(number)
                   ? () => onCrossRef!(number)
                   : null,
@@ -246,64 +252,96 @@ class ChapterView extends StatelessWidget {
             ? kHeaderHeight
             : measured;
 
-        final headerText_ = Padding(
-          padding: const EdgeInsets.symmetric(horizontal: headerHPad),
-          child: Text(
-            headerText,
-            textAlign: TextAlign.center,
-            style: headerStyle,
+        final headerText_ = SelectionContainer.disabled(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: headerHPad),
+            child: Text(
+              headerText,
+              textAlign: TextAlign.center,
+              style: headerStyle,
+            ),
           ),
         );
 
         final textured = context.select<AppSettings, bool>(
           (s) => s.bodyTexture,
         );
+        final textSelect = context.select<AppSettings, bool>(
+          (s) => s.textSelect,
+        );
+        final lastColor = context.select<TextHighlightStore, Color?>(
+          (s) => s.lastColor,
+        );
+
+        final tintHidden = context.select<TextHighlightStore, bool>(
+          (s) => s.selectionHidden,
+        );
+
+        Widget scroll = CustomScrollView(
+          controller: scrollController,
+          slivers: [
+            if (stickyHeader) ...[
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _HeaderDelegate(
+                  height: headerHeight,
+                  topGap: kHeaderTopGap,
+                  pinnedBackground: textured
+                      ? const PaperOverlay(opacity: 1)
+                      : ColoredBox(color: context.colorScheme.secondary),
+                  child: headerText_,
+                ),
+              ),
+              const SliverToBoxAdapter(
+                child: SizedBox(height: kHeaderBottomGap),
+              ),
+            ] else
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.only(
+                    top: kHeaderTopGap,
+                    bottom: kHeaderBottomGap,
+                  ),
+                  child: headerText_,
+                ),
+              ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                kSidePadding,
+                kTopPadding,
+                kSidePadding,
+                kBottomPadding,
+              ),
+              sliver: SliverList.builder(
+                itemCount: blocks.length,
+                itemBuilder: (context, index) => blocks[index],
+              ),
+            ),
+          ],
+        );
+        if (textSelect) {
+          final base = lastColor ?? Colors.lightBlueAccent;
+          final store = context.read<TextHighlightStore>();
+          scroll = DefaultSelectionStyle(
+            selectionColor: tintHidden
+                ? Colors.transparent
+                : base.withValues(alpha: lastColor == null ? 0.35 : 0.45),
+            cursorColor: base, // handles stay visible
+            child: SelectionArea(
+              // Any change to the selection (handle drag, new selection) brings
+              // the tint back.
+              onSelectionChanged: (_) => WidgetsBinding.instance
+                  .addPostFrameCallback((_) => store.showSelectionTint()),
+              child: scroll,
+            ),
+          );
+        }
+
         return Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: kContentMaxWidth),
-            child: CustomScrollView(
-              controller: scrollController,
-              slivers: [
-                if (stickyHeader) ...[
-                  SliverPersistentHeader(
-                    pinned: true,
-                    delegate: _HeaderDelegate(
-                      height: headerHeight,
-                      topGap: kHeaderTopGap,
-                      pinnedBackground: textured
-                          ? const PaperOverlay(opacity: 1)
-                          : ColoredBox(color: context.colorScheme.secondary),
-                      child: headerText_,
-                    ),
-                  ),
-                  const SliverToBoxAdapter(
-                    child: SizedBox(height: kHeaderBottomGap),
-                  ),
-                ] else
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.only(
-                        top: kHeaderTopGap,
-                        bottom: kHeaderBottomGap,
-                      ),
-                      child: headerText_,
-                    ),
-                  ),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(
-                    kSidePadding,
-                    kTopPadding,
-                    kSidePadding,
-                    kBottomPadding,
-                  ),
-                  sliver: SliverList.builder(
-                    itemCount: blocks.length,
-                    itemBuilder: (context, index) => blocks[index],
-                  ),
-                ),
-              ],
-            ),
+            child: scroll,
           ),
         );
       },
@@ -318,10 +356,11 @@ class ChapterView extends StatelessWidget {
 enum _Kind { verse, heading, hebrew }
 
 class _Run {
-  _Run(this.text, this.style, [this.onTap]);
+  _Run(this.text, this.style, [this.onTap, this.bodyStart]);
   String text;
   final TextStyle? style;
   final VoidCallback? onTap;
+  int? bodyStart;
 }
 
 class _ParagraphBlock extends StatefulWidget {
@@ -333,6 +372,8 @@ class _ParagraphBlock extends StatefulWidget {
     this.number,
     this.dropCap = false,
     this.onCrossRef,
+    this.verseRef,
+    this.selection,
   });
 
   final _Kind kind;
@@ -342,6 +383,8 @@ class _ParagraphBlock extends StatefulWidget {
   final int? number;
   final bool dropCap;
   final VoidCallback? onCrossRef;
+  final VerseRef? verseRef;
+  final VerseSelection? selection;
 
   @override
   State<_ParagraphBlock> createState() => _ParagraphBlockState();
@@ -367,7 +410,7 @@ class _ParagraphBlockState extends State<_ParagraphBlock> {
     switch (widget.kind) {
       case _Kind.verse:
         return widget.base;
-      case _Kind.heading: // .Bible-headings: italic, smaller, 50% colour
+      case _Kind.heading: // .Bible-headings: italic, smaller, 50% color
         return widget.base.merge(
           TextStyle(
             fontSize: fs * 0.85,
@@ -395,6 +438,12 @@ class _ParagraphBlockState extends State<_ParagraphBlock> {
     // The JS `wasHeading` flag: a leading lineBreak inside a verse is skipped.
     var skipBreak = isVerse;
 
+    var body = 0;
+    void addBody(String t, TextStyle? st) {
+      runs.add(_Run(t, st, null, body));
+      body += t.length;
+    }
+
     // Verse number (hidden for the first verse: the drop cap replaces it).
     if (isVerse && widget.number != null && !widget.dropCap) {
       runs.add(
@@ -412,19 +461,24 @@ class _ParagraphBlockState extends State<_ParagraphBlock> {
     for (final part in widget.parts) {
       switch (part) {
         case TextPart(:final text):
-          runs.add(_Run('$text$tail', null));
+          addBody('$text$tail', null);
         case JesusPart(:final text):
-          runs.add(
-            _Run(
-              '$text$tail',
-              TextStyle(
-                color: context.customColors.kJesusColor,
-              ),
-            ),
+          addBody(
+            '$text$tail',
+            TextStyle(color: context.customColors.kJesusColor),
           );
         case ItalicPart(:final text):
-          runs.add(
-            _Run(' $text ', const TextStyle(fontStyle: FontStyle.italic)),
+          addBody(' $text ', const TextStyle(fontStyle: FontStyle.italic));
+        case LineBreakPart():
+          if (!skipBreak) addBody('\n', null);
+          skipBreak = false;
+        case PoemPart(:final text):
+          addBody(
+            ' Poem: $text ',
+            const TextStyle(
+              fontStyle: FontStyle.italic,
+              color: Colors.pinkAccent,
+            ),
           );
         case NotePart(:final id):
           runs.add(
@@ -436,19 +490,6 @@ class _ParagraphBlockState extends State<_ParagraphBlock> {
                 color: _dim,
               ),
               () => _toggleNote(id),
-            ),
-          );
-        case LineBreakPart():
-          if (!skipBreak) runs.add(_Run('\n', null));
-          skipBreak = false;
-        case PoemPart(:final text):
-          runs.add(
-            _Run(
-              ' Poem: $text ',
-              const TextStyle(
-                fontStyle: FontStyle.italic,
-                color: Colors.pinkAccent,
-              ),
             ),
           );
       }
@@ -525,13 +566,15 @@ class _ParagraphBlockState extends State<_ParagraphBlock> {
                     // color: const Color(0x99000000),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Text(
-                    note?.text ?? 'Footnote $_activeNote',
-                    style: widget.base.merge(
-                      TextStyle(
-                        fontSize: widget.base.fontSize! * 0.75,
-                        fontWeight: FontWeight(400),
-                        color: _dim,
+                  child: SelectionContainer.disabled(
+                    child: Text(
+                      note?.text ?? 'Footnote $_activeNote',
+                      style: widget.base.merge(
+                        TextStyle(
+                          fontSize: widget.base.fontSize! * 0.75,
+                          fontWeight: FontWeight(400),
+                          color: _dim,
+                        ),
                       ),
                     ),
                   ),
@@ -552,6 +595,7 @@ class _ParagraphBlockState extends State<_ParagraphBlock> {
       if (m == null) continue;
       final cap = r.text.substring(0, m.end);
       r.text = r.text.substring(m.end);
+      if (r.bodyStart != null) r.bodyStart = r.bodyStart! + m.end;
       _capItalic = r.style?.fontStyle == FontStyle.italic;
       return cap;
     }
@@ -568,6 +612,8 @@ class _ParagraphBlockState extends State<_ParagraphBlock> {
     span: _span(runs, style),
     align: align,
     scaler: scaler,
+    verseRef: widget.verseRef,
+    selection: widget.selection,
   );
 
   Widget _dropCap(
@@ -609,55 +655,57 @@ class _ParagraphBlockState extends State<_ParagraphBlock> {
     final capVisualTop = baseline - 0.692 * capFont;
     final rise = (-capVisualTop).clamp(0.0, double.infinity) + kCapTopRoom;
 
-    final capBox = RepaintBoundary(
-      child: SizedBox(
-        width: capW,
-        height: lineH,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            // Leaf behind the letter (background-image in your CSS)
-            Positioned(
-              left: kLeafOffset.dx,
-              top: capVisualTop + kLeafOffset.dy,
-              child: IgnorePointer(
-                child: RepaintBoundary(
-                  child: Image.asset(
-                    kLeafAsset,
-                    width: lineH * kLeafScale,
-                    filterQuality: FilterQuality.medium,
+    final capBox = SelectionContainer.disabled(
+      child: RepaintBoundary(
+        child: SizedBox(
+          width: capW,
+          height: lineH,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // Leaf behind the letter (background-image in your CSS)
+              Positioned(
+                left: kLeafOffset.dx,
+                top: capVisualTop + kLeafOffset.dy,
+                child: IgnorePointer(
+                  child: RepaintBoundary(
+                    child: Image.asset(
+                      kLeafAsset,
+                      width: lineH * kLeafScale,
+                      filterQuality: FilterQuality.medium,
+                    ),
                   ),
                 ),
               ),
-            ),
-            // Letter: black outline underneath, gold fill on top
-            Positioned(
-              left: 0,
-              top: glyphTop,
-              child: Stack(
-                children: [
-                  Text(
-                    capText,
-                    textScaler: TextScaler.noScaling,
-                    style: capStyle.copyWith(
-                      foreground: Paint()
-                        ..style = PaintingStyle.stroke
-                        ..strokeWidth = kCapOutline
-                        ..strokeJoin = StrokeJoin.round
-                        ..color = Colors.black,
+              // Letter: black outline underneath, gold fill on top
+              Positioned(
+                left: 0,
+                top: glyphTop,
+                child: Stack(
+                  children: [
+                    Text(
+                      capText,
+                      textScaler: TextScaler.noScaling,
+                      style: capStyle.copyWith(
+                        foreground: Paint()
+                          ..style = PaintingStyle.stroke
+                          ..strokeWidth = kCapOutline
+                          ..strokeJoin = StrokeJoin.round
+                          ..color = Colors.black,
+                      ),
                     ),
-                  ),
-                  Text(
-                    capText,
-                    textScaler: TextScaler.noScaling,
-                    style: capStyle.copyWith(
-                      color: context.customColors.kFirstLetter,
+                    Text(
+                      capText,
+                      textScaler: TextScaler.noScaling,
+                      style: capStyle.copyWith(
+                        color: context.customColors.kFirstLetter,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -715,8 +763,15 @@ class _ParagraphBlockState extends State<_ParagraphBlock> {
         tail.add(r);
       } else {
         final cut = at - pos;
-        head.add(_Run(r.text.substring(0, cut), r.style, r.onTap));
-        tail.add(_Run(r.text.substring(cut), r.style, r.onTap));
+        head.add(_Run(r.text.substring(0, cut), r.style, r.onTap, r.bodyStart));
+        tail.add(
+          _Run(
+            r.text.substring(cut),
+            r.style,
+            r.onTap,
+            r.bodyStart == null ? null : r.bodyStart! + cut,
+          ),
+        );
       }
       pos += len;
     }
@@ -727,7 +782,14 @@ class _ParagraphBlockState extends State<_ParagraphBlock> {
       if (trimmed.isEmpty) {
         tail.removeAt(0);
       } else {
-        tail[0] = _Run(trimmed, tail.first.style, tail.first.onTap);
+        final lost = tail.first.text.length - trimmed.length; // <-
+        final bs = tail.first.bodyStart; // <-
+        tail[0] = _Run(
+          trimmed,
+          tail.first.style,
+          tail.first.onTap,
+          bs == null ? null : bs + lost, // <-
+        );
         break;
       }
     }
@@ -793,15 +855,17 @@ class _VerseFrameState extends State<_VerseFrame> {
 
     return ListenableBuilder(
       listenable: Listenable.merge([widget.selection, widget.highlights]),
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: _onTap,
-        onLongPress: _onLongPress,
-        child: widget.child,
-      ),
-      builder: (context, gesture) {
-        final highlight = widget.highlights.colorFor(widget.verseRef);
+      builder: (context, _) {
         final selected = widget.selection.contains(widget.verseRef);
+        final gesture = GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: _onTap,
+          // Selected verse: null, so SelectionArea can select words.
+          // Any other verse: we take the long press, so there's no vibration.
+          onLongPress: selected ? null : _onLongPress,
+          child: widget.child, // same instance, so the paragraph is NOT rebuilt
+        );
+        final highlight = widget.highlights.colorFor(widget.verseRef);
 
         return Stack(
           clipBehavior: Clip.none,
@@ -988,13 +1052,15 @@ class _VerseNoteState extends State<_VerseNote> {
                     ),
                     const SizedBox(width: 6),
                     Flexible(
-                      child: Text(
-                        note,
-                        maxLines: _open ? null : 1,
-                        overflow: _open
-                            ? TextOverflow.visible
-                            : TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: fs, color: dim),
+                      child: SelectionContainer.disabled(
+                        child: Text(
+                          note,
+                          maxLines: _open ? null : 1,
+                          overflow: _open
+                              ? TextOverflow.visible
+                              : TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: fs, color: dim),
+                        ),
                       ),
                     ),
                   ],
@@ -1016,13 +1082,97 @@ class _VerseNoteState extends State<_VerseNote> {
 // ---------------------------------------------------------------------------
 
 class HighlightTarget extends SingleChildRenderObjectWidget {
-  const HighlightTarget({super.key, super.child});
+  const HighlightTarget({
+    super.key,
+    super.child,
+    this.ranges = const [],
+    this.style = TextHlStyle.background,
+  });
+
+  final List<TextHl> ranges;
+  final TextHlStyle style;
+
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      RenderHighlightTarget();
+      RenderHighlightTarget(ranges, style);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    RenderHighlightTarget renderObject,
+  ) => renderObject
+    ..ranges = ranges
+    ..style = style;
 }
 
-class RenderHighlightTarget extends RenderProxyBox {}
+class RenderHighlightTarget extends RenderProxyBox {
+  RenderHighlightTarget([
+    List<TextHl> ranges = const [],
+    TextHlStyle style = TextHlStyle.background,
+  ]) : _ranges = ranges,
+       _style = style;
+
+  List<TextHl> _ranges;
+  set ranges(List<TextHl> v) {
+    if (listEquals(_ranges, v)) return;
+    _ranges = v;
+    markNeedsPaint();
+  }
+
+  TextHlStyle _style;
+  set style(TextHlStyle v) {
+    if (_style == v) return;
+    _style = v;
+    markNeedsPaint();
+  }
+
+  // Line look (tweak to taste).
+  static const double _lineWidth = 2.5;
+  static const double _lineInset = 2; // distance from the line box edge
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final p = child;
+    if (_ranges.isNotEmpty && p is RenderParagraph) {
+      final canvas = context.canvas;
+      final bg = _style == TextHlStyle.background;
+      final under = _style == TextHlStyle.underline;
+      //  || _style == TextHlStyle.both;
+      // final over = _style == TextHlStyle.overline || _style == TextHlStyle.both;
+
+      for (final r in _ranges) {
+        final boxes = p.getBoxesForSelection(
+          TextSelection(baseOffset: r.start, extentOffset: r.end),
+          boxHeightStyle: ui.BoxHeightStyle.max,
+        );
+        final fill = Paint()..color = r.color.withValues(alpha: 0.6);
+        final line = Paint()
+          ..color = r.color
+          ..strokeWidth = _lineWidth
+          ..style = PaintingStyle.stroke;
+
+        for (final b in boxes) {
+          final rect = b.toRect().shift(offset);
+          if (bg) {
+            canvas.drawRRect(
+              RRect.fromRectAndRadius(rect, const Radius.circular(3)),
+              fill,
+            );
+          }
+          if (under) {
+            final y = rect.bottom - _lineInset;
+            canvas.drawLine(Offset(rect.left, y), Offset(rect.right, y), line);
+          }
+          // if (over) {
+          //   final y = rect.top + _lineInset;
+          //   canvas.drawLine(Offset(rect.left, y), Offset(rect.right, y), line);
+          // }
+        }
+      }
+    }
+    super.paint(context, offset); // text on top
+  }
+}
 
 class VerseHighlight extends SingleChildRenderObjectWidget {
   const VerseHighlight({super.key, required this.color, super.child});
@@ -1174,12 +1324,16 @@ class _TappableRich extends StatefulWidget {
     required this.span,
     required this.align,
     required this.scaler,
+    this.verseRef,
+    this.selection,
   });
 
   final List<_Run> runs;
   final TextSpan span;
   final TextAlign align;
   final TextScaler scaler;
+  final VerseRef? verseRef; // null for headings: never selectable
+  final VerseSelection? selection;
 
   @override
   State<_TappableRich> createState() => _TappableRichState();
@@ -1188,8 +1342,103 @@ class _TappableRich extends StatefulWidget {
 class _TappableRichState extends State<_TappableRich> {
   final _paragraphKey = GlobalKey();
   bool _overNote = false;
+  TextHighlightStore? _store;
 
-  /// Returns the callback of the tappable run near [global], or null.
+  @override
+  void initState() {
+    super.initState();
+    final ref = widget.verseRef;
+    if (ref != null) {
+      _store = context.read<TextHighlightStore>();
+      _store!.registerReader(this, ref, _selectedBodyRanges, _clearSel);
+    }
+  }
+
+  @override
+  void dispose() {
+    _store?.unregisterReader(this);
+    super.dispose();
+  }
+
+  void _clearSel() {
+    if (!mounted) return;
+    final region = context.findAncestorStateOfType<SelectableRegionState>();
+    region?.clearSelection();
+    region?.hideToolbar(); // Android: closes Copy / Share / Select all
+  }
+
+  /// What the user has selected in THIS paragraph, as offsets in the verse text.
+  List<(int, int, String)> _selectedBodyRanges() {
+    final sel = widget.selection;
+    final ref = widget.verseRef;
+    if (sel == null || ref == null || !sel.contains(ref)) return const [];
+    final ro = _paragraphKey.currentContext?.findRenderObject();
+    if (ro is! RenderParagraph) return const [];
+    final out = <(int, int, String)>[];
+    // ignore: invalid_use_of_visible_for_testing_member
+    for (final s in ro.selections) {
+      if (s.isCollapsed) continue;
+      final a = math.min(s.baseOffset, s.extentOffset);
+      final b = math.max(s.baseOffset, s.extentOffset);
+      var pos = 0;
+      for (final r in widget.runs) {
+        final rs = pos;
+        final re = pos + r.text.length;
+        pos = re;
+        final bs = r.bodyStart;
+        if (bs == null) continue;
+        final lo = math.max(a, rs);
+        final hi = math.min(b, re);
+        if (hi > lo) {
+          out.add((
+            bs + lo - rs,
+            bs + hi - rs,
+            r.text.substring(lo - rs, hi - rs),
+          ));
+        }
+      }
+    }
+    return out;
+  }
+
+  /// Stored verse-text ranges -> offsets in this paragraph's rendered text.
+  List<TextHl> _toRendered(List<TextHl> stored) {
+    if (stored.isEmpty) return const [];
+    final out = <TextHl>[];
+    var pos = 0;
+    for (final r in widget.runs) {
+      final rs = pos;
+      pos += r.text.length;
+      final bs = r.bodyStart;
+      if (bs == null) continue;
+      for (final h in stored) {
+        final lo = math.max(h.start, bs);
+        final hi = math.min(h.end, bs + r.text.length);
+        if (hi <= lo) continue;
+        final seg = (
+          start: rs + lo - bs,
+          end: rs + hi - bs,
+          color: h.color,
+          snippet: '',
+        );
+        // Join touching pieces of the same color (no notch between runs).
+        if (out.isNotEmpty &&
+            out.last.color == seg.color &&
+            out.last.end == seg.start) {
+          out[out.length - 1] = (
+            start: out.last.start,
+            end: seg.end,
+            color: seg.color,
+            snippet: '',
+          );
+        } else {
+          out.add(seg);
+        }
+      }
+    }
+    return out;
+  }
+
   VoidCallback? _hit(Offset global) {
     final ro = _paragraphKey.currentContext?.findRenderObject();
     if (ro is! RenderParagraph) return null;
@@ -1224,6 +1473,46 @@ class _TappableRichState extends State<_TappableRich> {
 
   @override
   Widget build(BuildContext context) {
+    final ref = widget.verseRef;
+    final stored = ref == null
+        ? const <TextHl>[]
+        : context.select<TextHighlightStore, List<TextHl>>(
+            (s) => s.forVerse(ref),
+          );
+    final canSelect = context.select<AppSettings, bool>((s) => s.textSelect);
+    final hlStyle = context.select<AppSettings, TextHlStyle>(
+      (s) => s.textHlStyle,
+    );
+    final registrar = SelectionContainer.maybeOf(context);
+    final selColor =
+        DefaultSelectionStyle.of(context).selectionColor ??
+        DefaultSelectionStyle.defaultColor;
+    // Switch off = text colors hidden (still saved, they return when switched on).
+    final ranges = canSelect ? _toRendered(stored) : const <TextHl>[];
+
+    // HighlightTarget must stay directly above the RichText.
+    Widget rich(bool selectable) => HighlightTarget(
+      ranges: ranges,
+      style: hlStyle,
+      child: RichText(
+        key: _paragraphKey,
+        text: widget.span,
+        textAlign: widget.align,
+        textScaler: widget.scaler,
+        selectionRegistrar: selectable ? registrar : null,
+        selectionColor: selectable ? selColor : null,
+      ),
+    );
+
+    final sel = widget.selection;
+    final Widget text = (sel == null || ref == null || !canSelect)
+        ? rich(false)
+        : ListenableBuilder(
+            listenable: sel,
+            builder: (context, _) =>
+                rich(sel.contains(ref)), // only THIS verse, while selected
+          );
+
     return RawGestureDetector(
       behavior: HitTestBehavior.translucent,
       gestures: {
@@ -1241,15 +1530,7 @@ class _TappableRichState extends State<_TappableRich> {
         cursor: _overNote ? SystemMouseCursors.click : MouseCursor.defer,
         onHover: _onHover,
         onExit: _onExit,
-        // HighlightTarget must stay directly above the RichText.
-        child: HighlightTarget(
-          child: RichText(
-            key: _paragraphKey,
-            text: widget.span,
-            textAlign: widget.align,
-            textScaler: widget.scaler,
-          ),
-        ),
+        child: text,
       ),
     );
   }

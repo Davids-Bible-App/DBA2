@@ -758,11 +758,11 @@ class DraggableSnapSheet extends StatefulWidget {
   /// true: anchored to the top, handle on its bottom edge.
   final bool setTop;
 
-  /// Sheet background. Falls back to the theme's bottom sheet colour, then to
+  /// Sheet background. Falls back to the theme's bottom sheet color, then to
   /// `ColorScheme.surfaceContainerLow`.
   final Color? backgroundColor;
 
-  /// Handle colour. Falls back to the theme, then `onSurfaceVariant`.
+  /// Handle color. Falls back to the theme, then `onSurfaceVariant`.
   final Color? dragHandleColor;
   final Size dragHandleSize;
 

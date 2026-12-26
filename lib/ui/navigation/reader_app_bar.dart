@@ -142,7 +142,7 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
     final bar = AppBar(
       toolbarHeight: _toolbarHeight,
       elevation: 0,
-      leadingWidth: 110.0, // Expanded width to fit both leading items
+      leadingWidth: 130.0, // Expanded width to fit both leading items
       flexibleSpace: Stack(
         fit: StackFit.expand,
         children: [
@@ -213,13 +213,14 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
                 onPressed: () => showSearchSheetWithEditor(context),
               ),
             ),
-            Transform.translate(
-              offset: Offset(14, -13),
-              child: TranslationRibbon(
-                abbr: context.select<BibleController, String>((b) => b.edition),
-                onTap: () => openTranslationSheet(context),
-              ),
+            // Transform.translate(
+            //   offset: Offset(14, -13),
+            // child:
+            TranslationRibbon(
+              abbr: context.select<BibleController, String>((b) => b.edition),
+              onTap: () => openTranslationSheet(context),
             ),
+            // ),
           ],
         ),
       ),

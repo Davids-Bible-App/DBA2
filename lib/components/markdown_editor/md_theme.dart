@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
-/// Every colour slot the editor + viewer use. Add a slot here and it
+/// Every color slot the editor + viewer use. Add a slot here and it
 /// automatically shows up in the theme editor dialog.
 enum MdColor {
   background('Background'),

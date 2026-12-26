@@ -1,3 +1,4 @@
+import 'package:dba2/storage/profile/profile_settings.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:dba2/storage/profile/profile.dart';
@@ -21,13 +22,20 @@ class VerseSelection extends ChangeNotifier {
       (_items.toList()..sort((a, b) => a.vs.compareTo(b.vs)));
 
   void toggle(VerseRef r) {
-    if (!_items.remove(r)) _items.add(r);
+    final removed = _items.remove(r);
+    if (!removed) _items.add(r);
+    if (removed && _items.isEmpty) onCleared?.call(); // last verse deselected
     notifyListeners();
   }
+
+  /// Set once at startup: called whenever the selection is cleared, so the
+  /// OS text selection can be dropped too.
+  VoidCallback? onCleared;
 
   void clear() {
     if (_items.isEmpty) return;
     _items.clear();
+    onCleared?.call();
     notifyListeners();
   }
 }
@@ -35,10 +43,28 @@ class VerseSelection extends ChangeNotifier {
 // Highlights are matched on translation/book/chapter/verse only (not `ed`),
 // so rows loaded from the DB match the verses the reader asks about.
 typedef _Key = ({String tr, String bk, int ch, int vs});
+typedef HlEntry = ({String tr, String bk, int ch, int vs, Color color});
 
-/// Highlight colours per verse, saved to profile.db.
+/// Highlight colors per verse, saved to profile.db.
 class HighlightStore extends ChangeNotifier {
-  HighlightStore({required this.repo, required this.palette});
+  HighlightStore({
+    required this.repo,
+    required this.palette,
+    required this.settings,
+  });
+
+  final ProfileSettings settings;
+
+  static const _kCommon = 'commonHighlights';
+  bool get common => settings.getBool(_kCommon) ?? false;
+
+  void setCommon(bool value) {
+    if (common == value) return;
+    settings.setBool(_kCommon, value);
+    notifyListeners(); // verses repaint straight away
+  }
+
+  final Map<({String bk, int ch, int vs}), Color> _common = {};
 
   final ProfileRepository repo;
 
@@ -53,7 +79,25 @@ class HighlightStore extends ChangeNotifier {
 
   _Key _keyOf(VerseRef r) => (tr: _appTr(r.tr), bk: r.bk, ch: r.ch, vs: r.vs);
 
-  Color? colorFor(VerseRef r) => _colors[_keyOf(r)];
+  Color? colorFor(VerseRef r) =>
+      common ? _common[(bk: r.bk, ch: r.ch, vs: r.vs)] : _colors[_keyOf(r)];
+
+  /// Every whole-verse colour currently in effect. tr is '' in shared mode.
+  List<HlEntry> entries() => common
+      ? [
+          for (final e in _common.entries)
+            (tr: '', bk: e.key.bk, ch: e.key.ch, vs: e.key.vs, color: e.value),
+        ]
+      : [
+          for (final e in _colors.entries)
+            (
+              tr: e.key.tr,
+              bk: e.key.bk,
+              ch: e.key.ch,
+              vs: e.key.vs,
+              color: e.value,
+            ),
+        ];
 
   /// Reads every saved highlight from profile.db.
   Future<void> load() async {
@@ -71,6 +115,18 @@ class HighlightStore extends ChangeNotifier {
             )] =
             color;
       }
+      final commonRows = await repo.getCommonHighlights();
+      _common.clear();
+      for (final row in commonRows) {
+        final color = _decode(row['color'] as String?);
+        if (color == null) continue;
+        _common[(
+              bk: (row['book_id'] as String?) ?? '',
+              ch: (row['chapter'] as int?) ?? 0,
+              vs: (row['verse_id'] as int?) ?? 0,
+            )] =
+            color;
+      }
       notifyListeners();
     } catch (e) {
       debugPrint('HighlightStore.load failed: $e');
@@ -80,25 +136,42 @@ class HighlightStore extends ChangeNotifier {
   /// color == null clears the highlight (the red "none" swatch).
   void setColor(Iterable<VerseRef> refs, Color? color) {
     final list = refs.toList();
+    final useCommon = common;
     for (final r in list) {
-      final k = _keyOf(r);
-      if (color == null) {
-        _colors.remove(k);
+      if (useCommon) {
+        final k = (bk: r.bk, ch: r.ch, vs: r.vs);
+        color == null ? _common.remove(k) : _common[k] = color;
       } else {
-        _colors[k] = color;
+        final k = _keyOf(r);
+        color == null ? _colors.remove(k) : _colors[k] = color;
       }
     }
-    notifyListeners(); // the screen updates instantly...
-    _save(list, color); // ...and the DB catches up in the background
+    notifyListeners();
+    _save(list, color, useCommon);
   }
 
-  Future<void> _save(List<VerseRef> refs, Color? color) async {
-    final groups = <(String, String, int), List<int>>{};
-    for (final r in refs) {
-      groups.putIfAbsent((_dbTr(r.tr), r.bk, r.ch), () => []).add(r.vs);
-    }
+  Future<void> _save(List<VerseRef> refs, Color? color, bool useCommon) async {
     final code = color == null ? 'transparent' : _encode(color);
     try {
+      if (useCommon) {
+        final groups = <(String, int), List<int>>{};
+        for (final r in refs) {
+          groups.putIfAbsent((r.bk, r.ch), () => []).add(r.vs);
+        }
+        for (final g in groups.entries) {
+          await repo.toggleCommonHighlights(
+            bookId: g.key.$1,
+            chapter: g.key.$2,
+            verses: g.value,
+            color: code,
+          );
+        }
+        return;
+      }
+      final groups = <(String, String, int), List<int>>{};
+      for (final r in refs) {
+        groups.putIfAbsent((_dbTr(r.tr), r.bk, r.ch), () => []).add(r.vs);
+      }
       for (final g in groups.entries) {
         await repo.toggleHighlights(
           translationId: g.key.$1,
@@ -113,7 +186,38 @@ class HighlightStore extends ChangeNotifier {
     }
   }
 
-  // App colour -> text stored in the DB. Palette colours are written the way
+  /// Copies this translation's whole-verse colors into the shared set.
+  /// Shared colors on the same verses are overwritten; others are kept.
+  Future<int> copyToCommon(String translationId) async {
+    final tr = _appTr(translationId);
+    final mine = _colors.entries.where((e) => e.key.tr == tr).toList();
+    if (mine.isEmpty) return 0;
+
+    final groups = <(String, int, String), List<int>>{};
+    for (final e in mine) {
+      _common[(bk: e.key.bk, ch: e.key.ch, vs: e.key.vs)] = e.value;
+      groups
+          .putIfAbsent((e.key.bk, e.key.ch, _encode(e.value)), () => [])
+          .add(e.key.vs);
+    }
+    notifyListeners();
+
+    try {
+      for (final g in groups.entries) {
+        await repo.toggleCommonHighlights(
+          bookId: g.key.$1,
+          chapter: g.key.$2,
+          verses: g.value,
+          color: g.key.$3,
+        );
+      }
+    } catch (e) {
+      debugPrint('HighlightStore copyToCommon failed: $e');
+    }
+    return mine.length;
+  }
+
+  // App color -> text stored in the DB. Palette colors are written the way
   // your Tauri app wrote them, so v1 can still read them after an export.
   String _encode(Color c) {
     final i = palette.indexOf(c);
@@ -122,7 +226,7 @@ class HighlightStore extends ChangeNotifier {
     return '#${rgb.toRadixString(16).padLeft(6, '0')}';
   }
 
-  // Text from the DB -> app colour. Returns null if it can't be understood.
+  // Text from the DB -> app color. Returns null if it can't be understood.
   Color? _decode(String? s) {
     if (s == null) return null;
     final m = RegExp(r'hlClr(\d+)').firstMatch(s);

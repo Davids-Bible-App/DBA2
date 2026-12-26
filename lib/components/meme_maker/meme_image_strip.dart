@@ -95,7 +95,7 @@ class MemeImageStrip extends StatelessWidget {
                           color: c.state.bgColor,
                           alignment: Alignment.center,
                           child: Text(
-                            'Colour\nonly',
+                            'Color\nonly',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 11,

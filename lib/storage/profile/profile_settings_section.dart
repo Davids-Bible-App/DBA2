@@ -10,6 +10,7 @@ import 'package:dba2/ui/navigation/bar_gesture_settings.dart';
 import 'package:dba2/storage/shared_state.dart';
 import 'package:dba2/ui/widgets/toast.dart';
 import 'package:dba2/ui/controlbox/verse_selection.dart';
+import 'package:dba2/ui/controlbox/text_highlight_store.dart';
 import 'package:dba2/ui/settings/settings_kit.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:dba2/main/gallery/gallery_controller.dart';
@@ -100,6 +101,7 @@ class ProfileBackupSection extends StatelessWidget {
     final theme = context.read<ThemeProvider>();
     final gestures = context.read<BarGestureSettings>();
     final highlights = context.read<HighlightStore>();
+    final textHl = context.read<TextHighlightStore>();
     final gallery = context.read<GalleryController>();
     final bookmarks = context.read<BookmarkStore>();
     final md = context.read<MarkdownEditorController>();
@@ -146,6 +148,7 @@ class ProfileBackupSection extends StatelessWidget {
       theme.reload();
       gestures.reload();
       await highlights.load();
+      await textHl.load();
       await gallery.selectTopic(null); // an open topic may no longer exist
       await gallery.refreshAll(); // topics + notes (+ reader note index)
       await bookmarks.load();

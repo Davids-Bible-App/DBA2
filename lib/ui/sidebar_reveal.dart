@@ -199,6 +199,7 @@ class SidebarRevealState extends State<SidebarReveal>
   Widget _buildLayers(BuildContext context, BoxConstraints constraints) {
     _openWidth = math.min(constraints.maxWidth * widget.openFraction, 500);
     final isWindows = defaultTargetPlatform == TargetPlatform.windows;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return ColoredBox(
       color: isWindows ? Colors.black : Colors.transparent,
@@ -208,7 +209,7 @@ class SidebarRevealState extends State<SidebarReveal>
           final p = _controller.value; // 0..1
           final dir = _dir(_side);
           final isOpen = p > 0.01;
-          const shadowWidth = 18.0;
+          const shadowWidth = 12.0;
 
           return Stack(
             children: [
@@ -264,10 +265,15 @@ class SidebarRevealState extends State<SidebarReveal>
                                   end: dir > 0
                                       ? Alignment.centerRight
                                       : Alignment.centerLeft,
-                                  colors: const [
-                                    Color(0x00000000),
-                                    Color(0x80000000),
-                                  ],
+                                  colors: isDark
+                                      ? [
+                                          Color(0x00000000),
+                                          Color(0x40000000),
+                                        ]
+                                      : [
+                                          Color(0x00000000),
+                                          Color(0x20000000),
+                                        ],
                                 ),
                               ),
                             ),

@@ -191,6 +191,7 @@ class _CatalogDialogState extends State<_CatalogDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      backgroundColor: Theme.of(context).colorScheme.tertiary,
       title: const Text('Download documents'),
       content: SizedBox(width: 420, child: _body()),
       actions: [

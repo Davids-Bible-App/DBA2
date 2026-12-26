@@ -8,6 +8,7 @@ import 'package:dba2/main/gallery/gallery_controller.dart';
 import 'package:dba2/main/search/search_sheet.dart';
 import 'package:dba2/storage/profile/profile_settings.dart';
 import 'package:dba2/storage/shared_state.dart';
+import 'package:dba2/ui/controlbox/text_highlight_store.dart';
 import 'package:dba2/ui/controlbox/verse_selection.dart';
 import 'package:dba2/ui/navigation/bar_gesture_settings.dart';
 import 'package:dba2/ui/translations/controllers/translation_controller.dart';
@@ -20,6 +21,7 @@ Future<void> Function() prepareReload(BuildContext context) {
   final theme = context.read<ThemeProvider>();
   final gestures = context.read<BarGestureSettings>();
   final highlights = context.read<HighlightStore>();
+  final textHl = context.read<TextHighlightStore>();
   final gallery = context.read<GalleryController>();
   final bookmarks = context.read<BookmarkStore>();
   final md = context.read<MarkdownEditorController>();
@@ -35,6 +37,7 @@ Future<void> Function() prepareReload(BuildContext context) {
     theme.reload();
     gestures.reload();
     await highlights.load();
+    await textHl.load();
     await gallery.selectTopic(null);
     await gallery.refreshAll();
     await bookmarks.load();

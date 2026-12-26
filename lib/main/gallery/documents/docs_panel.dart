@@ -486,7 +486,7 @@ class _DocsPanelState extends State<DocsPanel> {
 
     Widget grip = Container(
       width: 30,
-      color: Colors.black.withValues(alpha: 0),
+      color: cs.secondaryContainer,
       child: Icon(
         Icons.drag_indicator,
         size: 20,

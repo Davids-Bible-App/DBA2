@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 /// One place for app-wide component styling. Call [apply] from AppTheme.
-/// Colours come from the ColorScheme, so light/dark follow automatically
+/// Colors come from the ColorScheme, so light/dark follow automatically
 /// (and update live when the theme changes).
 abstract final class ComponentThemes {
   static ThemeData apply(ThemeData base) {
@@ -35,7 +35,7 @@ abstract final class ComponentThemes {
 
   /// Shared by every button: pill shape that morphs to a softer rounded
   /// rectangle while pressed (M3 Expressive feel), roomier size.
-  /// NO colours here on purpose, see the note on FilledButton below.
+  /// NO colors here on purpose, see the note on FilledButton below.
   static ButtonStyle _shapeAndSize() => ButtonStyle(
     animationDuration: const Duration(milliseconds: 350),
     minimumSize: const WidgetStatePropertyAll(Size(64, 48)),
@@ -52,8 +52,8 @@ abstract final class ComponentThemes {
   // ── buttons ──────────────────────────────────────────────────────────────
   //
   // FilledButton: theme sets shape/size only. FilledButton.tonal shares the
-  // same theme object, so setting a colour here would recolour tonal buttons
-  // too. Colours come from the scheme instead:
+  // same theme object, so setting a color here would recolor tonal buttons
+  // too. Colors come from the scheme instead:
   //   filled → primary / onPrimary
   //   tonal  → secondaryContainer / onSecondaryContainer
 
@@ -94,7 +94,7 @@ abstract final class ComponentThemes {
   //
   // Picked so it reads in your grey palette:
   //   on : primary track, onPrimary thumb, onSurface icon
-  //   off: dark/light inset track with an outline, outline-coloured thumb
+  //   off: dark/light inset track with an outline, outline-colored thumb
   static SwitchThemeData _switch(ColorScheme cs) {
     final isDark = cs.brightness == Brightness.dark;
 

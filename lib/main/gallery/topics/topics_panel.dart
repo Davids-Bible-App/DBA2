@@ -139,7 +139,7 @@ class _TopicsPanelState extends State<TopicsPanel> {
 
       final handleBar = Container(
         width: 30,
-        color: cs.onInverseSurface,
+        color: cs.secondaryContainer,
         child: Center(
           child: Icon(
             Icons.drag_indicator,
@@ -175,7 +175,7 @@ class _TopicsPanelState extends State<TopicsPanel> {
                         ),
                   Expanded(
                     child: Container(
-                      color: cs.surface,
+                      color: cs.tertiary,
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
                         child: Row(
@@ -334,7 +334,9 @@ class _TopicsPanelState extends State<TopicsPanel> {
                         cursor: SystemMouseCursors.grab,
                         child: Container(
                           width: 30,
-                          color: Theme.of(context).colorScheme.onInverseSurface,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .secondaryContainer,
                           child: const Center(
                             child: Icon(Icons.drag_indicator, size: 20),
                           ),

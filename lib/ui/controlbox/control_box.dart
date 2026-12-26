@@ -2,8 +2,10 @@ import 'dart:ui';
 
 import 'package:dba2/main/addons/addon_controller.dart';
 import 'package:dba2/core.dart';
+import 'package:flutter/services.dart';
 
 import 'verse_selection.dart';
+import 'text_highlight_store.dart';
 
 const double kControlBoxHeight = 130;
 const Color kControlBoxColor = Color(0xF2141414);
@@ -33,6 +35,74 @@ enum ControlAction {
   picture,
 }
 
+/// Clears the whole-verse color AND all text colors of the selected verses,
+/// then offers Undo.
+void clearAllColors(
+  BuildContext context, {
+  required VerseSelection selection,
+  required HighlightStore highlights,
+  required TextHighlightStore textHighlights,
+  required bool includeWordColors,
+}) {
+  final refs = selection.sorted;
+
+  // Remember what was there, so Undo can restore it.
+  final oldColors = {for (final r in refs) r: highlights.colorFor(r)};
+  final oldText = includeWordColors
+      ? {for (final r in refs) r: List.of(textHighlights.forVerse(r))}
+      : <VerseRef, List<TextHl>>{};
+  final hadAnything =
+      oldColors.values.any((c) => c != null) ||
+      oldText.values.any((l) => l.isNotEmpty);
+
+  highlights.setColor(refs, null);
+  if (includeWordColors) textHighlights.clearVerses(refs);
+  textHighlights.clearTextSelection();
+  selection.clear();
+
+  if (!hadAnything) return; // nothing was colored, nothing to undo
+
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.hideCurrentSnackBar();
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  final accent = dark ? Colors.lightBlueAccent : Colors.blue.shade800;
+  final bg = dark ? const Color(0xF2202020) : const Color(0xF2FFFFFF);
+  final fg = dark ? Colors.white : Colors.black87;
+
+  messenger.showSnackBar(
+    SnackBar(
+      persist: false, // <- lets it auto-dismiss even though it has an action
+      behavior: SnackBarBehavior.floating,
+      margin: const EdgeInsets.fromLTRB(52, 0, 52, 12),
+      backgroundColor: bg,
+      elevation: 8,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(
+          color: accent,
+          width: 1.5,
+        ),
+      ),
+      content: Text('Colors cleared', style: TextStyle(color: fg)),
+      duration: const Duration(seconds: 6),
+      action: SnackBarAction(
+        label: 'Undo',
+        textColor: accent,
+        onPressed: () {
+          // Whole-verse colors: one call per color.
+          final byColor = <Color, List<VerseRef>>{};
+          oldColors.forEach((ref, c) {
+            if (c != null) (byColor[c] ??= []).add(ref);
+          });
+          byColor.forEach((c, list) => highlights.setColor(list, c));
+          // Text colors.
+          oldText.forEach(textHighlights.restoreVerse);
+        },
+      ),
+    ),
+  );
+}
+
 /// Slides up from the bottom while verses are selected.
 /// Highlight swatches are handled here; every other button is reported
 /// through [onAction] so the page decides what it does.
@@ -41,18 +111,48 @@ class ControlBox extends StatelessWidget {
     super.key,
     required this.selection,
     required this.highlights,
+    required this.textHighlights,
+    required this.keepOpenAfterColor,
+    required this.includeWordColors,
     required this.onAction,
     this.showStrongs = true,
   });
 
   final VerseSelection selection;
   final HighlightStore highlights;
+  final TextHighlightStore textHighlights;
+  final bool keepOpenAfterColor;
+  final bool includeWordColors;
   final void Function(ControlAction action) onAction;
   final bool showStrongs;
 
   void _setColor(Color? color) {
-    highlights.setColor(selection.sorted, color);
-    selection.clear(); // your setExpandedCtl(0)
+    textHighlights.setLastColor(color); // null (✕) goes back to default blue
+    final picks = textHighlights.selectedText();
+
+    if (picks.isEmpty) {
+      // No text selected: color the whole verses.
+      highlights.setColor(selection.sorted, color);
+    } else {
+      // Any text selected: color ONLY that text. No whole-verse changes.
+      textHighlights.applyColor(picks, color);
+      textHighlights.hideSelectionTint();
+    }
+
+    if (keepOpenAfterColor) return; // stay open: try another color
+    textHighlights.clearTextSelection();
+    selection.clear();
+  }
+
+  void _clearAll(BuildContext context) {
+    HapticFeedback.mediumImpact();
+    clearAllColors(
+      context,
+      selection: selection,
+      highlights: highlights,
+      textHighlights: textHighlights,
+      includeWordColors: includeWordColors,
+    );
   }
 
   @override
@@ -126,17 +226,18 @@ class ControlBox extends StatelessWidget {
         _CenteredScroller(
           height: 48, // room for the hover lift
           children: [
-            _Swatch(color: null, onTap: () => _setColor(null)),
+            _Swatch(
+              color: null,
+              onTap: () => _setColor(null),
+              onLongPress: () => _clearAll(context),
+            ),
             for (final c in kHighlightColors)
               _Swatch(color: c, onTap: () => _setColor(c)),
           ],
         ),
         const Text(
-          'Highlight Swatches',
-          style: TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.bold,
-          ),
+          'Highlight Swatches  ·  hold ✕ to clear all',
+          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 6),
         _CenteredScroller(
@@ -238,11 +339,11 @@ class _CenteredScroller extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 class _Swatch extends StatefulWidget {
-  const _Swatch({required this.color, required this.onTap});
+  const _Swatch({required this.color, required this.onTap, this.onLongPress});
 
-  /// null = the red "none" swatch
   final Color? color;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
   @override
   State<_Swatch> createState() => _SwatchState();
@@ -260,6 +361,7 @@ class _SwatchState extends State<_Swatch> {
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
         onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: kSwatchGap),
           child: AnimatedSlide(

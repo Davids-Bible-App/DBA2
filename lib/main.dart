@@ -75,6 +75,7 @@ Future<void> main() async {
   // Optional: Ensures it only runs in debug mode
   if (kDebugMode) {
     debugRepaintRainbowEnabled = false;
+    debugPaintPointersEnabled = false;
   }
   runApp(
     MultiProvider(

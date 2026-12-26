@@ -18,10 +18,14 @@ import 'package:dba2/storage/profile/profile.dart';
 import 'package:dba2/storage/profile/profile_settings.dart';
 import 'package:dba2/ui/controlbox/control_box.dart' show kHighlightColors;
 import 'package:dba2/ui/controlbox/verse_selection.dart';
+import 'package:dba2/ui/controlbox/text_highlight_store.dart';
 
 import 'package:dba2/main/history/history_controller.dart';
 
 enum HighlightStyle { box, textBackground, sideLight }
+
+enum TextHlStyle { background, underline }
+// enum TextHlStyle { background, underline, overline, both }
 
 /// App-wide settings that persist between launches.
 class AppSettings extends ChangeNotifier {
@@ -30,7 +34,10 @@ class AppSettings extends ChangeNotifier {
       _navTTexture = _store.getBool(_kNavTTexture) ?? true,
       _bodyTexture = _store.getBool(_kBodyTexture) ?? true,
       _navBTexture = _store.getBool(_kNavBTexture) ?? true,
+      _textSelect = _store.getBool(_kTextSel) ?? true,
       _highlightStyle = _parseStyle(_store.getString(_kHlStyle)),
+      _textHlStyle = _parseTextHlStyle(_store.getString(_kTextHlStyle)),
+      _keepColorOpen = _store.getBool(_kKeepOpen) ?? true,
       _userName = _store.getString(_kName) ?? 'David';
 
   static const _kSticky = 'stickyHeader';
@@ -38,6 +45,9 @@ class AppSettings extends ChangeNotifier {
   static const _kBodyTexture = 'bodyTexture';
   static const _kNavBTexture = 'navBTexture';
   static const _kName = 'userName';
+  static const _kTextSel = 'textSelect';
+  static const _kTextHlStyle = 'textHlStyle';
+  static const _kKeepOpen = 'keepColorOpen';
   final ProfileSettings _store;
 
   bool _stickyHeader;
@@ -56,6 +66,37 @@ class AppSettings extends ChangeNotifier {
   bool get bodyTexture => _bodyTexture;
   bool _navBTexture;
   bool get navBTexture => _navBTexture;
+  bool _textSelect;
+  bool get textSelect => _textSelect;
+  bool _keepColorOpen;
+  bool get keepColorOpen => _keepColorOpen;
+
+  void setTextSelect(bool value) {
+    if (_textSelect == value) return;
+    _textSelect = value;
+    notifyListeners();
+    _store.setBool(_kTextSel, value);
+  }
+
+  TextHlStyle _textHlStyle;
+  TextHlStyle get textHlStyle => _textHlStyle;
+
+  static TextHlStyle _parseTextHlStyle(String? s) => TextHlStyle.values
+      .firstWhere((e) => e.name == s, orElse: () => TextHlStyle.background);
+
+  void setTextHlStyle(TextHlStyle value) {
+    if (_textHlStyle == value) return;
+    _textHlStyle = value;
+    notifyListeners();
+    _store.setString(_kTextHlStyle, value.name);
+  }
+
+  void setKeepColorOpen(bool value) {
+    if (_keepColorOpen == value) return;
+    _keepColorOpen = value;
+    notifyListeners();
+    _store.setBool(_kKeepOpen, value);
+  }
 
   void setNavTTexture(bool value) {
     if (_navTTexture == value) return;
@@ -117,8 +158,11 @@ class AppSettings extends ChangeNotifier {
     _navTTexture = _store.getBool(_kNavTTexture) ?? true;
     _bodyTexture = _store.getBool(_kBodyTexture) ?? true;
     _navBTexture = _store.getBool(_kNavBTexture) ?? true;
-    _highlightStyle = _parseStyle(_store.getString(_kHlStyle));
+    _textSelect = _store.getBool(_kTextSel) ?? true;
+    _textHlStyle = _parseTextHlStyle(_store.getString(_kTextHlStyle));
+    _keepColorOpen = _store.getBool(_kKeepOpen) ?? true;
     _userName = _store.getString(_kName) ?? 'David';
+    _highlightStyle = _parseStyle(_store.getString(_kHlStyle));
     notifyListeners();
   }
 }
@@ -135,7 +179,11 @@ List<SingleChildWidget> buildProviders({
     create: (_) => HighlightStore(
       repo: profile,
       palette: kHighlightColors,
+      settings: settings,
     )..load(),
+  ),
+  ChangeNotifierProvider(
+    create: (_) => TextHighlightStore(repo: profile)..load(),
   ),
   ChangeNotifierProvider(
     create: (_) => AppSettings(settings),

@@ -50,7 +50,11 @@ const kContent = [
   ContentItem('topics', 'Topics', tables: ['topics', 'topic_metadata']),
   ContentItem('bookmarks', 'Bookmarks', tables: ['bookmarks']),
   ContentItem('notes', 'Notes', tables: ['notes']),
-  ContentItem('highlights', 'Highlights', tables: ['highlights']),
+  ContentItem(
+    'highlights',
+    'Highlights',
+    tables: ['highlights', 'common_highlights', 'text_highlights'],
+  ),
   ContentItem(
     'documents',
     'Documents',

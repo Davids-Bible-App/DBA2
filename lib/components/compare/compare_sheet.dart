@@ -168,7 +168,7 @@ class _EditionsPanel extends StatelessWidget {
     final c = CompareColors.of(context);
 
     // Material (not Container) so tap ripples are drawn on top of the panel
-    // colour instead of being hidden under it.
+    // color instead of being hidden under it.
     final panel = Material(
       color: c.panelBg,
       child: ListenableBuilder(

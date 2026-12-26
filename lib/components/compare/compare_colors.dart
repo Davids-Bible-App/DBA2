@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Every colour used by the compare page, in one place.
+/// Every color used by the compare page, in one place.
 ///
 /// Works with or without registering it in AppTheme: [of] falls back to the
 /// [light]/[dark] defaults below. Register it (see app_theme.dart) when you
-/// want to change colours from the theme files.
+/// want to change colors from the theme files.
 @immutable
 class CompareColors extends ThemeExtension<CompareColors> {
   const CompareColors({

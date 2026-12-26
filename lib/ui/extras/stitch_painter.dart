@@ -13,7 +13,7 @@ matches your CSS, and raising it to around 0.4 makes each stitch look more solid
 Origin offset: your CSS centres the gradient at 75% 75% of the tile, 
 so the stitch sits slightly right and low. offset: Offset(2.5, 0.75) 
 reproduces that. Leave it at zero if you’d rather have them centred.
-Colour: the CSS applies opacity: 0.5 to the whole layer, 
+Color: the CSS applies opacity: 0.5 to the whole layer, 
 which is what opacity does here. If the Flutter version still looks flatter, 
 check that --stitches resolves to the same amber as your color.
 Crease: your CSS doesn’t have a separate crease line. 

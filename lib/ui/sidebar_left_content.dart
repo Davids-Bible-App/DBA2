@@ -642,7 +642,7 @@ class _VotdBannerState extends State<_VotdBanner>
                                         ? RepaintBoundary(child: image)
                                         : image,
                                   ),
-                                  // Soft fade into the fill colour; no saveLayer, so it's cheap.
+                                  // Soft fade into the fill color; no saveLayer, so it's cheap.
                                   if (needsFill)
                                     const Positioned(
                                       right: 0,

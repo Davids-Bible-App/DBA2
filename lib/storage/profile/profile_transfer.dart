@@ -13,7 +13,8 @@ class ProfileTransfer {
 
   static const _wipeOrder = [
     'highlights',
-    'notes',
+    'text_highlights'
+        'notes',
     'topics',
     'topic_metadata',
     'bookmarks',
@@ -70,6 +71,13 @@ class ProfileTransfer {
           : <String>{};
       String col(String name) => topicCols.contains(name) ? 'i.$name' : '0';
 
+      final thCols = tables.contains('text_highlights')
+          ? (await db.rawQuery('PRAGMA imp.table_info(text_highlights)'))
+                .map((r) => r['name'] as String)
+                .toSet()
+          : <String>{};
+      final snippetCol = thCols.contains('snippet') ? 'i.snippet' : "''";
+
       await db.transaction((tx) async {
         if (!merge) {
           for (final t in _wipeOrder) {
@@ -91,6 +99,37 @@ class ProfileTransfer {
           ON CONFLICT(translation_id, book_id, chapter, verse_id) DO UPDATE
             SET color = excluded.color, updated_at = excluded.updated_at
             WHERE excluded.updated_at > highlights.updated_at
+        ''');
+
+        await copyTable('common_highlights', '''
+          INSERT INTO common_highlights
+            (book_id, chapter, verse_id, color, updated_at)
+          SELECT i.book_id, i.chapter, i.verse_id, i.color,
+                COALESCE(i.updated_at, strftime('%s','now'))
+          FROM imp.common_highlights i WHERE 1
+          ON CONFLICT(book_id, chapter, verse_id) DO UPDATE
+            SET color = excluded.color, updated_at = excluded.updated_at
+            WHERE excluded.updated_at > common_highlights.updated_at
+        ''');
+
+        await copyTable('text_highlights', '''
+          INSERT OR IGNORE INTO text_highlights
+            (translation_id, book_id, chapter, verse_id,
+            start_offset, end_offset, color, updated_at)
+          SELECT i.translation_id, i.book_id, i.chapter, i.verse_id,
+                i.start_offset, i.end_offset, i.color,
+                COALESCE(i.updated_at, strftime('%s','now'))
+          FROM imp.text_highlights i
+        ''');
+
+        await copyTable('text_highlights', '''
+          INSERT OR IGNORE INTO text_highlights
+            (translation_id, book_id, chapter, verse_id,
+            start_offset, end_offset, color, snippet, updated_at)
+          SELECT i.translation_id, i.book_id, i.chapter, i.verse_id,
+                i.start_offset, i.end_offset, i.color, $snippetCol,
+                COALESCE(i.updated_at, strftime('%s','now'))
+          FROM imp.text_highlights i
         ''');
 
         await copyTable('notes', '''

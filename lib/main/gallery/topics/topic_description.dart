@@ -51,6 +51,7 @@ class _TopicDescriptionState extends State<TopicDescription> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Chip(
+                  backgroundColor: cs.tertiary,
                   label: Text('🏷️ ${widget.topic}'),
                   visualDensity: VisualDensity.compact,
                 ),
@@ -59,7 +60,13 @@ class _TopicDescriptionState extends State<TopicDescription> {
                     Icon(_expanded ? Icons.arrow_drop_down : Icons.arrow_right),
                     Text(
                       described ? 'Described' : 'Describe',
-                      style: TextStyle(color: described ? cs.primary : null),
+                      style: TextStyle(
+                        // backgroundColor: cs.error,
+                        color: described ? cs.inversePrimary : null,
+                        fontWeight: described
+                            ? FontWeight(700)
+                            : FontWeight(400),
+                      ),
                     ),
                   ],
                 ),

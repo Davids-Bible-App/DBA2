@@ -87,6 +87,69 @@ class ProfileRepository {
     });
   }
 
+  Future<List<Map<String, Object?>>> getTextHighlights() async =>
+      (await _db).query('text_highlights');
+
+  /// Replaces all text highlights of ONE verse.
+  Future<void> replaceTextHighlights({
+    required String translationId,
+    required String bookId,
+    required int chapter,
+    required int verseId,
+    required List<({int start, int end, int color, String snippet})> items,
+  }) async {
+    final db = await _db;
+    await db.transaction((txn) async {
+      await txn.delete(
+        'text_highlights',
+        where: 'translation_id = ? AND book_id = ? AND chapter = ? AND verse_id = ?',
+        whereArgs: [translationId, bookId, chapter, verseId],
+      );
+      for (final i in items) {
+        await txn.insert('text_highlights', {
+          'translation_id': translationId,
+          'book_id': bookId,
+          'chapter': chapter,
+          'verse_id': verseId,
+          'start_offset': i.start,
+          'end_offset': i.end,
+          'color': i.color,
+          'snippet': i.snippet,
+          'updated_at': _nowSeconds,
+        });
+      }
+    });
+  }
+
+  Future<List<Map<String, Object?>>> getCommonHighlights() async =>
+      (await _db).query('common_highlights');
+
+  Future<void> toggleCommonHighlights({
+    required String bookId,
+    required int chapter,
+    required Iterable<int> verses,
+    required String color,
+  }) async {
+    final db = await _db;
+    await db.transaction((txn) async {
+      for (final verseId in verses) {
+        const where = 'book_id = ? AND chapter = ? AND verse_id = ?';
+        final args = [bookId, chapter, verseId];
+        if (color == 'transparent') {
+          await txn.delete('common_highlights', where: where, whereArgs: args);
+        } else {
+          await txn.insert('common_highlights', {
+            'book_id': bookId,
+            'chapter': chapter,
+            'verse_id': verseId,
+            'color': color,
+            'updated_at': _nowSeconds,
+          }, conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+      }
+    });
+  }
+
   Future<List<Map<String, Object?>>> getHighlights() async =>
       (await _db).query('highlights', orderBy: 'updated_at DESC, id DESC');
 

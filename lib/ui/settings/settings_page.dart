@@ -2,11 +2,13 @@ import 'package:dba2/components/ai/ai_prefs.dart';
 import 'package:dba2/components/audio/controllers/audio_controller.dart';
 import 'package:dba2/main/controllers/bible_controller.dart';
 import 'package:dba2/core.dart';
+import 'package:dba2/ui/controlbox/verse_selection.dart';
 import 'package:dba2/ui/widgets/overlay_lock.dart';
 import 'package:dba2/storage/shared_state.dart';
 import 'package:dba2/ui/navigation/bar_gesture_settings_section.dart';
 import 'package:dba2/ui/settings/about_page.dart';
 import 'package:dba2/ui/settings/settings_kit.dart';
+import 'package:dba2/ui/widgets/toast.dart';
 // import 'package:dba2/storage/perf_settings.dart';
 
 // Backup/Restore replaced by Centralised Backup, Info Docs split and downloadable, not packaged.
@@ -88,6 +90,7 @@ class SettingsBody extends StatelessWidget {
     final theme = Provider.of<ThemeProvider>(context); // listens
     final audio = context.watch<AudioController>(); // listens
     final app = context.watch<AppSettings>();
+    final hl = context.watch<HighlightStore>();
     final ai = context.watch<AiPrefs>();
     // final perf = context.watch<PerfSettings>();
 
@@ -170,6 +173,34 @@ class SettingsBody extends StatelessWidget {
               onChanged: context.read<AppSettings>().setStickyHeader,
             ),
           ),
+          SettingsSwitchTile(
+            icon: Icons.text_fields,
+            title: 'Select words to color',
+            subtitle: 'Drag over words and add color.\nSwitching off hides word colors',
+            value: app.textSelect,
+            onChanged: app.setTextSelect,
+          ),
+          SettingsSwitchTile(
+            icon: Icons.palette_outlined,
+            title: 'Keep color bar open',
+            subtitle: 'Stay open after choosing a color, so you can try other colors without re-selecting',
+            value: app.keepColorOpen,
+            onChanged: app.setKeepColorOpen,
+          ),
+          SettingsDropdownTile<TextHlStyle>(
+            icon: Icons.format_underlined,
+            title: 'Word color style',
+            subtitle: 'How colored words are drawn',
+            value: app.textHlStyle,
+            items: TextHlStyle.values,
+            labelOf: (s) => switch (s) {
+              TextHlStyle.background => 'Background',
+              TextHlStyle.underline => 'Underline',
+            },
+            // TextHlStyle.overline => 'Overline',
+            // TextHlStyle.both => 'Underline + overline',
+            onChanged: app.setTextHlStyle,
+          ),
           SettingsDropdownTile<HighlightStyle>(
             icon: Icons.format_color_fill_outlined,
             title: 'Highlight style',
@@ -182,6 +213,26 @@ class SettingsBody extends StatelessWidget {
               HighlightStyle.sideLight => 'Curved side light',
             },
             onChanged: app.setHighlightStyle,
+          ),
+          SettingsSwitchTile(
+            icon: Icons.link,
+            title: 'Same highlights in every translation',
+            subtitle: 'Verse colors are shared by all translations.',
+            value: hl.common,
+            onChanged: hl.setCommon,
+            footer: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(0, 36),
+                  visualDensity: VisualDensity.compact,
+                ),
+                icon: const Icon(Icons.copy_all, size: 18),
+                label: Text('Copy ${controller.edition} colors to shared'),
+                onPressed: () => _copyToShared(context, controller, hl),
+              ),
+            ),
           ),
         ],
       ),
@@ -359,4 +410,39 @@ class SettingsBody extends StatelessWidget {
       ],
     );
   }
+}
+
+Future<void> _copyToShared(
+  BuildContext context,
+  BibleController controller,
+  HighlightStore hl,
+) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Copy to shared colors?'),
+      content: Text(
+        'Every verse you colored in ${controller.edition} is copied to '
+        'the shared set. Shared colors on the same verses are replaced. '
+        'Nothing else changes.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Copy'),
+        ),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  final n = await hl.copyToCommon(controller.translationId);
+  showToast(
+    n == 0
+        ? 'No colored verses in ${controller.edition}'
+        : 'Copied $n verse${n == 1 ? '' : 's'}',
+  );
 }

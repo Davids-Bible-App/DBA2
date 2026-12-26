@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// The Strong's sheets' "CSS variables".
 ///
-/// Every colour in the sheets comes from here (or from the ColorScheme), never
+/// Every color in the sheets comes from here (or from the ColorScheme), never
 /// hard-coded in a widget. Works with NO setup: if you haven't registered it,
 /// [of] derives sensible values from your ColorScheme, so light/dark follow
 /// automatically. To override, add it to your ThemeData:
